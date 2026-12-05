@@ -1,0 +1,19 @@
+{
+  "context": {
+    "fileName": ["AGENTS.md", "GEMINI.md"]
+  },
+  "hooks": {
+    "BeforeAgent": [
+      {
+        "hooks": [
+          {
+            "name": "log-user-prompt",
+            "type": "command",
+            "command": "uv run -q --no-project --python 3.14 python -I .agents/hooks/log_user_input.py --agent gemini",
+            "timeout": 10000
+          }
+        ]
+      }
+    ]
+  }
+}

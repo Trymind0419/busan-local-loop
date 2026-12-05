@@ -1,0 +1,15 @@
+# Codex CLI 프로젝트 설정
+# UserPromptSubmit 훅 — 유저 프롬프트를 proc/archive/prompts/YYYY-MM-DD.md 에 기록한다.
+# 세 에이전트(Claude · Codex · Gemini)가 공용 Python 스크립트 하나(.agents/hooks/log_user_input.py)를 함께 쓴다.
+# uv 가 Python 3.14 를 찾아 실행한다 (OS 별 분기 불필요). 설명: .agents/hooks/README.md
+# ※ Codex 를 저장소 루트에서 실행해야 상대경로가 맞는다. 로그 위치는 스크립트가 자기 파일 위치로 정한다.
+
+[features]
+hooks = true
+
+[[hooks.UserPromptSubmit]]
+
+[[hooks.UserPromptSubmit.hooks]]
+type = "command"
+command = "uv run -q --no-project --python 3.14 python -I .agents/hooks/log_user_input.py --agent codex"
+timeout = 30

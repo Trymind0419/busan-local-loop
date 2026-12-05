@@ -1,0 +1,14 @@
+{
+  "hooks": {
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "uv run -q --no-project --python 3.14 python -I \"${CLAUDE_PROJECT_DIR}/.agents/hooks/log_user_input.py\" --agent claude"
+          }
+        ]
+      }
+    ]
+  }
+}

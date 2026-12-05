@@ -1,0 +1,14 @@
+{
+  "hooks": {
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash 'G:\\내 드라이브\\하네스 폴더들\\솔라나 해커톤\\.codex\\hooks\\log_user_input.sh'"
+          }
+        ]
+      }
+    ]
+  }
+}
