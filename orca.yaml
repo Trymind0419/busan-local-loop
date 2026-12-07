@@ -1,0 +1,14 @@
+# Orca 프로젝트 설정 (https://orca.dev/docs/model/orca-yaml)
+# Orca 가 새 작업대(워크트리)를 만들 때 setup 을, 작업대를 정리(archive)할 때 archive 를 자동 실행한다.
+#   - setup  : input/·.env·.keys/·프로그램 주소 키 복사, 의존성 설치, 작업대 전용 포트 (scripts/worktree-setup.sh)
+#   - archive: 현황판에서 이 작업대의 담당 파일 등록을 지운다 (scripts/board.sh release)
+# Orca 가 주는 환경변수 ORCA_ROOT_PATH(메인 폴더), ORCA_WORKTREE_PATH(새 작업대)는 worktree-setup.sh 가 읽는다.
+# 규칙의 원본은 AGENTS.md 의 "멀티 에이전트 협업" 절과 proc/spec/work-rules/agent_workflow.md 다.
+# 이 파일은 그 규칙을 Orca 에서 자동으로 실행해 주는 연결 고리일 뿐이다.
+scripts:
+  setup: |
+    bash scripts/worktree-setup.sh
+  archive: |
+    bash scripts/board.sh release
+# 준비(setup)가 끝날 때까지 에이전트가 시작하지 않게 기다린다 (키·의존성이 없는 채로 일을 시작하는 것을 막음)
+setupAgentStartupPolicy: wait-for-setup

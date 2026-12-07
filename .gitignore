@@ -85,3 +85,12 @@ firebase-debug.log
 # Windows
 Thumbs.db
 Desktop.ini
+
+# Solana / Anchor
+target/
+.anchor/
+test-ledger/
+.surfpool/
+# devnet 키 파일 (작업대 준비 때 메인 폴더에서 복사된다)
+.keys/
+*-keypair.json

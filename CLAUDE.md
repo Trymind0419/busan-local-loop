@@ -50,6 +50,20 @@ project/
 - 새 공지(디스코드 등)나 정보가 들어오면 가이드라인을 먼저 고친다
 
 
+
+## 멀티 에이전트 협업 (Orca)
+
+구현은 Orca에서 Antigravity(초안) → Claude(설계) → Claude(개발) → Codex(검수) 순서로 진행한다. 흐름과 산출물: [`proc/spec/work-rules/agent_workflow.md`](proc/spec/work-rules/agent_workflow.md). 공통 규칙의 원본은 [`AGENTS.md`](AGENTS.md)의 "멀티 에이전트 협업" 절이며, Claude도 그 규칙을 따른다. 핵심:
+
+- 시작할 때 `proc/state/CURRENT_STATE.md` → `agent_workflow.md` → 앞 단계의 `proc/state/handoffs/` 파일을 읽는다. 다른 에이전트의 결과는 대화가 아니라 파일로만 받는다.
+- 작업대 하나 = 작업 하나. 브랜치는 `claude/<task>`. 다른 작업대·메인 폴더의 파일을 고치지 않는다.
+- 여러 파일을 고치기 전에 `AGENT_NAME=claude bash scripts/board.sh claim "<작업>" <경로…>`, 끝낼 때 `release`. 겹치면 시작하지 말고 오너에게 알린다.
+- 동작·구조·계약을 바꾸는 결정은 코드보다 먼저 ADR로 남긴다.
+- 끝낼 때 `/session-handoff`로 `proc/state/handoffs/YYYY-MM-DD_claude_<task>.md`를 새로 만든다. 작업 브랜치에서 `CURRENT_STATE.md`는 고치지 않는다.
+- 자기가 쓴 코드는 스스로 `/cross-review`하지 않는다. Codex에게 검수를 넘긴다.
+- `main` 병합은 통합 담당만, 오너가 허락한 뒤에만 한다.
+
+
 ## Agent Skills
 
 Agent Skills 오픈 표준(agentskills.io) 기반. 위치: `.claude/skills/<name>/SKILL.md`
@@ -62,3 +76,5 @@ Agent Skills 오픈 표준(agentskills.io) 기반. 위치: `.claude/skills/<name
 | `/update-spec` | 명세·업무규칙 변경 시 `proc/spec/` 문서 업데이트 (FSD/rules/architecture/nfr/user-flow/api/work-rules/decisions + ADR) |
 | `/update-research` | 사전 조사·연구 문서를 `proc/research/`에 작성 |
 | `/hackathon-check` | 기획·명세·계획·제출물을 해커톤 가이드라인 기준으로 점검 (심사 기준별 판정, 벗어난 지점, 고칠 것) |
+| `/cross-review` | 다른 에이전트가 쓴 브랜치를 독립 검수 (자기가 쓴 코드에는 쓰지 않는다) |
+| `/session-handoff` | 작업을 끝내거나 넘길 때 인수인계 파일 작성, 현황판 해제 |
