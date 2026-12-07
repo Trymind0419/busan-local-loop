@@ -636,23 +636,23 @@ Anchor 사용자 오류는 `6000`부터 선언 순서대로다 (IDL에서 `6000`
 
 ### 5.1 프로그램 고유 코드가 아닌 오류 (Anchor·시스템·토큰 프로그램)
 
-서버·화면·테스트가 구분해야 하는 것만 적는다. "실측"은 LiteSVM에서 그 오류를 실제로 본 것, "소스"는 Anchor 1.1.2 소스의 번호만 확인한 것이다.
+서버·화면·테스트가 구분해야 하는 것만 적는다. "실측"은 LiteSVM에서 그 오류를 실제로 본 것, "실측(Surfpool)"은 3a의 시나리오 테스트(`src/tests/scenario/scenario.test.ts`의 "오류 실측", SBPF v3 빌드)가 Surfpool에서 코드·계정 이름까지 확인한 것(2026-12-08), "소스"는 Anchor 1.1.2 소스의 번호만 확인한 것이다.
 
 | 코드 | 이름 | 이 프로그램에서 나는 경우 | 확인 |
 |---|---|---|---|
 | `Custom(0)` + 로그 `… already in use` | 시스템 프로그램 `AccountAlreadyInUse` | `init` 대상이 이미 있다: 같은 주문 재결제(`order_record`), `init_config`·`register_creator` 두 번째 호출. 로그 줄은 `Allocate: account Address { address: <PDA>, … } already in use` | 실측 |
-| `Custom(1)` + 실패한 프로그램이 시스템 프로그램 (로그 `Transfer: insufficient lamports …`) | 시스템 프로그램 `ResultWithNegativeLamports` | Rent·수수료를 낼 SOL이 모자람 | 소스 (번호·문구만 확인, 미실측) |
-| `Custom(1)` + 실패한 프로그램이 Token-2022 (로그 `Error: insufficient funds`) | Token-2022 `InsufficientFunds` | `pay`에서 관광객 결제 토큰 `< amount`(서버 사전 검사 `INSUFFICIENT_TOKEN`을 지난 뒤 잔액이 바뀐 경우), `deposit`에서 가게 토큰 `< amount`(사전 검사 없음) | 소스 (번호·문구만 확인, 미실측) |
+| `Custom(1)` + 실패한 프로그램이 시스템 프로그램 (로그 `Transfer: insufficient lamports …`) | 시스템 프로그램 `ResultWithNegativeLamports` | Rent·수수료를 낼 SOL이 모자람. `pay`는 관광객이 `tourist_points`·`visit_record`·`order_record`의 Rent를 내므로 SOL이 적은 새 지갑의 첫 결제에서 난다 (로그 예: `Transfer: insufficient lamports 660240, need 919480`) | 실측(Surfpool) |
+| `Custom(1)` + 실패한 프로그램이 Token-2022 (로그 `Error: insufficient funds`) | Token-2022 `InsufficientFunds` | `pay`에서 관광객 결제 토큰 `< amount`(서버 사전 검사 `INSUFFICIENT_TOKEN`을 지난 뒤 잔액이 바뀐 경우), `deposit`에서 가게 토큰 `< amount`(사전 검사 없음) | 실측(Surfpool, `pay`·`deposit` 둘 다) |
 | 2001 | `ConstraintHasOne` | `pay`의 `merchant_vault.merchant != merchant` (시드가 이미 묶으므로 정상 경로로는 나오지 않는다. 방어용) | 소스 |
-| 2003 | `ConstraintRaw` | `init_config`에 `decimals != 0`인 민트 | 소스 |
-| 2006 | `ConstraintSeeds` | PDA 주소가 시드와 다르다 (다른 가게의 `vault_token`, 다른 지갑의 `visit_record` 등) | 소스 |
+| 2003 | `ConstraintRaw` | `init_config`에 `decimals != 0`인 민트 (`caused by account: payment_mint`). `Config`가 이미 있으면 init이 먼저라 `already in use`가 난다 | 실측(Surfpool, Config를 치트코드로 잠깐 지우고) |
+| 2006 | `ConstraintSeeds` | PDA 주소가 시드와 다르다 (다른 가게의 `vault_token`, 다른 지갑의 `visit_record` 등) | 실측(Surfpool, 두 경우 모두 계정 이름 확인) |
 | 2012 | `ConstraintAddress` | `payment_mint`·`point_reserve_token`·`platform_token`이 `Config`와 다르다, `pay`·`withdraw`에서 `token_program`이 Token-2022가 아니다 | 실측 |
 | 2014 | `ConstraintTokenMint` | 토큰 계정의 민트가 `payment_mint`가 아니다 (다른 토큰) | 실측 |
 | 2015 | `ConstraintTokenOwner` | 토큰 계정의 주인이 기대한 지갑이 아니다 (가게가 다른 수취 계정). 주인과 민트가 둘 다 틀리면 2015가 먼저다 | 실측 |
 | 2040 | `ConstraintDuplicateMutableAccount` | 같은 계정이 두 `mut` 자리에 들어왔다 (가게 본인 결제) | 실측 |
-| 3010 | `AccountNotSigner` | 서명자 자리가 서명하지 않았다 | 소스 |
-| 3012 | `AccountNotInitialized` | 금고·제작자 계정이 아직 없다 (예치 전 가게로 결제) | 소스 |
-| 4100 | `DeclaredProgramIdMismatch` | 프로그램이 `declare_id!`와 다른 주소에 배포됐다 (§11.3) | 소스 |
+| 3010 | `AccountNotSigner` | 서명자 자리가 서명하지 않았다 (가게 서명 없는 `withdraw` → `merchant`, 공동 서명을 뺀 `pay` → `platform_signer`) | 실측(Surfpool) |
+| 3012 | `AccountNotInitialized` | 금고·제작자 계정이 아직 없다 (예치 전 가게로 결제 → `merchant_vault`, 등록 안 된 제작자 → `creator_escrow`) | 실측(Surfpool) |
+| 4100 | `DeclaredProgramIdMismatch` | 프로그램이 `declare_id!`와 다른 주소에 배포됐다 (§11.3). 로그는 `AnchorError occurred.`(계정 이름 없음) | 실측(Surfpool, `surfnet_cloneProgramAccount`로 다른 주소에 복제) |
 | `IncorrectProgramId` (숫자 코드 없음) | Token-2022 CPI | 토큰 계정이 구 Token 프로그램 소유다 (Anchor 검사는 통과하고 이동에서 실패. 거래 전체가 되돌아가므로 안전하다) | 실측 |
 
 - 2014·2015의 로그에는 계정 이름이 없다 (`AnchorError occurred. Error Code: ConstraintTokenOwner`). 어느 토큰 계정이 틀렸는지 로그로는 알 수 없다. 6005·6006·2012는 `AnchorError caused by account: <이름>`으로 나온다.
@@ -1102,10 +1102,10 @@ solana program show <PROGRAM_ID> -u devnet -k "$KEYS_DIR/platform.json"
 
 | # | 무엇 | 지금 아는 것 |
 |--:|---|---|
-| 1 | `pay` 완성본의 스택과 CU | 뼈대(생성 3 + 이동 2)는 스택 경고 0, `54,000~57,000 CU` |
+| 1 | `pay` 완성본의 스택과 CU | 뼈대(생성 3 + 이동 2)는 스택 경고 0, `54,000~57,000 CU`. **완성본 실측(2026-12-08, Surfpool)**: 첫 코스 결제(생성 3 + 이동 4) v0 빌드 약 66,000~69,000 CU, SBPF v3 빌드 68,229 CU, 스택 경고 0 |
 | 2 | devnet 배포와 민트 발행 | 명령 형태와 Surfpool 실행만 확인. devnet에는 거래를 보내지 않았다 |
 | 3 | 프로그램을 Surfpool·devnet에서 실행 | 실행 확인은 LiteSVM뿐이다 |
-| 4 | 소스만 보고 적은 오류 | `2003`, `2006`, `3010`, `3012`, `4100`, `Custom(1)`(시스템·Token-2022) (§5.1의 "소스"·"미실측") |
+| 4 | 소스만 보고 적은 오류 | **2026-12-08 해결**: `2003`, `2006`, `3010`, `3012`, `4100`, `Custom(1)`(시스템·Token-2022)를 Surfpool 시나리오에서 실측했고 모두 §5.1의 기대와 같았다 (프로그램 수정 없음). `2001`은 시드가 먼저 막아 정상 경로로는 나지 않는다(방어용, 미실측) |
 | 5 | JS 묶음 | `src/package.json` 하나 + 3b의 `workspaces`, `@anchor-lang/core` `1.1.2` 고정, `tsx` 실행 — 모두 미실행. 확인한 것은 템플릿 그대로(`^1.1.2` → 1.2.2, yarn, ts-mocha)의 통과뿐이다 |
 | 6 | devnet 체인 시각과 벽시계의 차이 | 재지 않았다. 만료 시연(3초 주문)은 넉넉히 기다린 뒤 승인한다 ([solana_pay §6.1](../api/solana_pay.md)) |
 | 7 | Phantom 실기기 동작 | [solana_pay §8](../api/solana_pay.md) |

@@ -3,8 +3,10 @@
 // 상태가 쌓이는 테스트라 두 번 돌릴 수 없다 (Surfpool을 다시 켜고 시드부터).
 import assert from "node:assert/strict";
 import { before, test } from "node:test";
-import { Keypair, Transaction } from "@solana/web3.js";
-import { creatorPda, creatorTokenPda, orderPda, paymentAta, pointsPda, vaultPda, vaultTokenPda, visitPda } from "../../shared/pda";
+import { Keypair, SystemProgram, Transaction } from "@solana/web3.js";
+import { SYSTEM_PROGRAM_ID, TOKEN_2022_PROGRAM_ID } from "../../shared/constants";
+import { configPda, creatorPda, creatorTokenPda, orderPda, paymentAta, pointsPda, vaultPda, vaultTokenPda, visitPda } from "../../shared/pda";
+import { createAtaIdempotentInstruction, createMintInstructions, MINT_SIZE, tokenBalance } from "../../shared/token2022";
 import {
   buildDepositInstruction,
   buildInitConfigInstruction,
@@ -16,7 +18,11 @@ import {
   buildSignedPay,
   chainTime,
   computeUnits,
+  dropSigner,
+  errorLine,
   escrow,
+  firstFailedProgram,
+  hasAnchorError,
   hasProgramError,
   loadWorld,
   n,
@@ -25,6 +31,8 @@ import {
   sendOk,
   sendRejected,
   snapshot,
+  surfnet,
+  swapAccount,
   vaultA,
   visit,
   type Snapshot,
@@ -341,4 +349,155 @@ test("거절: 운영자가 아닌 키의 register_creator → Unauthorized 6006,
     }),
   ], w.keys.platform);
   assert.match(await sendRejected(w, again), /already in use/i);
+});
+
+// ───────────── 소스만 보고 적었던 오류의 실측 (§5.1 "소스", §11.4 #4) ─────────────
+// 기대값은 §5.1 표. 계정 이름까지 맞춰 "어느 자리에서 막혔는지"도 확인한다.
+
+const TOKEN_2022 = TOKEN_2022_PROGRAM_ID.toBase58();
+const SYSTEM = SYSTEM_PROGRAM_ID.toBase58();
+const CUSTOM_1 = /"Custom":1\b|custom program error: 0x1\b/;
+
+test("오류 실측: 서명 누락 → AccountNotSigner 3010 (가게 서명 없는 인출, 공동 서명 없는 결제)", async () => {
+  const before = await snapshot(w);
+  const ix = await buildWithdrawInstruction({ program: w.program, merchant: a.publicKey, amount: 1n, config: w.config });
+  dropSigner(ix, a.publicKey);
+  const text = await sendRejected(w, await buildSigned(w, [ix], w.keys.platform));
+  log(errorLine(text));
+  assert.ok(hasAnchorError(text, "AccountNotSigner", 3010, "merchant"), text);
+
+  // 공동 서명을 빼고 관광객만 서명해도 주문 약속을 건너뛸 수 없다
+  const { tx } = await buildSignedPay(w, {
+    tourist: t1, amount: 1_000n, onCourse: false, expectReward: false,
+    noCosign: true, mutate: (p) => dropSigner(p, w.config.authority),
+  });
+  const text2 = await sendRejected(w, tx);
+  log(errorLine(text2));
+  assert.ok(hasAnchorError(text2, "AccountNotSigner", 3010, "platform_signer"), text2);
+  assert.deepEqual(await snapshot(w), before);
+});
+
+test("오류 실측: 없는 계정 → AccountNotInitialized 3012 (금고 없는 가게, 등록 안 된 제작자)", async () => {
+  const { tx } = await buildSignedPay(w, {
+    tourist: t1, merchant: Keypair.generate().publicKey, amount: 1_000n, onCourse: false, expectReward: false,
+  });
+  const text = await sendRejected(w, tx);
+  log(errorLine(text));
+  assert.ok(hasAnchorError(text, "AccountNotInitialized", 3012, "merchant_vault"), text);
+
+  const { tx: tx2 } = await buildSignedPay(w, {
+    tourist: t1, creator: Keypair.generate().publicKey, amount: 1_000n, onCourse: true, expectReward: true,
+  });
+  const text2 = await sendRejected(w, tx2);
+  log(errorLine(text2));
+  assert.ok(hasAnchorError(text2, "AccountNotInitialized", 3012, "creator_escrow"), text2);
+});
+
+test("오류 실측: PDA 바꿔치기 → ConstraintSeeds 2006 (다른 가게의 vault_token, 다른 지갑의 visit_record)", async () => {
+  const before = await snapshot(w);
+  const b = w.keys.merchant_b.publicKey;
+  const { tx } = await buildSignedPay(w, {
+    tourist: t1, amount: 1_000n, onCourse: false, expectReward: false,
+    mutate: (ix) => swapAccount(ix, vaultTokenPda(a.publicKey)[0], vaultTokenPda(b)[0]),
+  });
+  const text = await sendRejected(w, tx);
+  log(errorLine(text));
+  assert.ok(hasAnchorError(text, "ConstraintSeeds", 2006, "vault_token"), text);
+
+  // 지갑2의 방문 기록(별도 ①에서 생김)을 지갑1 결제에 끼워 넣기
+  const { tx: tx2 } = await buildSignedPay(w, {
+    tourist: t1, amount: 1_000n, onCourse: true, expectReward: false,
+    mutate: (ix) => swapAccount(ix, visitPda(a.publicKey, t1.publicKey)[0], visitPda(a.publicKey, t2.publicKey)[0]),
+  });
+  const text2 = await sendRejected(w, tx2);
+  log(errorLine(text2));
+  assert.ok(hasAnchorError(text2, "ConstraintSeeds", 2006, "visit_record"), text2);
+  assert.deepEqual(await snapshot(w), before);
+});
+
+test("오류 실측: declare_id!와 다른 주소에 올린 같은 프로그램 → DeclaredProgramIdMismatch 4100", async () => {
+  const clone = Keypair.generate().publicKey;
+  await surfnet(w, "surfnet_cloneProgramAccount", [w.program.programId.toBase58(), clone.toBase58()]);
+  const ix = await buildWithdrawInstruction({ program: w.program, merchant: a.publicKey, amount: 1n, config: w.config });
+  ix.programId = clone;
+  const text = await sendRejected(w, await buildSigned(w, [ix], a));
+  log(errorLine(text));
+  assert.ok(hasAnchorError(text, "DeclaredProgramIdMismatch", 4100), text);
+  assert.equal(firstFailedProgram(text), clone.toBase58(), text);
+});
+
+test("오류 실측: 토큰 부족 → Token-2022 Custom(1) insufficient funds (결제, 예치), 변화 없음", async () => {
+  const before = await snapshot(w);
+  const t2Bal = await tokenBalance(w.connection, paymentAta(t2.publicKey, w.mint));
+  const { tx } = await buildSignedPay(w, { tourist: t2, amount: t2Bal + 1n, onCourse: false, expectReward: false });
+  const text = await sendRejected(w, tx);
+  log(errorLine(text));
+  assert.equal(firstFailedProgram(text), TOKEN_2022, text);
+  assert.match(text, /insufficient funds/i);
+  assert.match(text, CUSTOM_1);
+
+  const b = w.keys.merchant_b;
+  const bBal = await tokenBalance(w.connection, paymentAta(b.publicKey, w.mint));
+  const dep = await buildSigned(w, [await buildDepositInstruction({ program: w.program, merchant: b.publicKey, amount: bBal + 1n, config: w.config })], b);
+  const text2 = await sendRejected(w, dep);
+  log(errorLine(text2));
+  assert.equal(firstFailedProgram(text2), TOKEN_2022, text2);
+  assert.match(text2, /insufficient funds/i);
+  assert.match(text2, CUSTOM_1);
+  assert.deepEqual(await snapshot(w), before);
+});
+
+test("오류 실측: 계정 Rent를 낼 SOL 부족 → 시스템 프로그램 Custom(1) insufficient lamports", async () => {
+  // 새 지갑: 수수료는 낼 수 있지만(Rent 면제 최소 + 2만) 첫 PDA(tourist_points)의 Rent는 못 낸다
+  const poor = Keypair.generate();
+  const p = w.keys.platform;
+  const lamports = (await w.connection.getMinimumBalanceForRentExemption(0)) + 20_000;
+  await sendOk(w, await buildSigned(w, [
+    SystemProgram.transfer({ fromPubkey: p.publicKey, toPubkey: poor.publicKey, lamports }),
+    createAtaIdempotentInstruction({ payer: p.publicKey, owner: poor.publicKey, mint: w.mint }),
+  ], p));
+  const { tx } = await buildSignedPay(w, { tourist: poor, amount: 1n, onCourse: false, expectReward: false });
+  const text = await sendRejected(w, tx);
+  log(errorLine(text));
+  assert.equal(firstFailedProgram(text), SYSTEM, text);
+  assert.match(text, /insufficient lamports/i);
+  assert.match(text, CUSTOM_1);
+});
+
+// 마지막에 둔다: Config·포인트 재원을 Surfpool 치트코드로 잠깐 지웠다가 같은 바이트로 되살린다.
+// (init_config는 init 계정이 먼저 만들어지므로, Config가 있으면 2003 전에 already in use가 난다)
+test("오류 실측 (마지막): decimals가 0이 아닌 민트로 init_config → ConstraintRaw 2003", async () => {
+  const p = w.keys.platform;
+  const mint2 = Keypair.generate();
+  const rent = await w.connection.getMinimumBalanceForRentExemption(MINT_SIZE);
+  await sendOk(w, await buildSigned(w, createMintInstructions({
+    payer: p.publicKey, mint: mint2.publicKey, decimals: 2, mintAuthority: p.publicKey, lamports: rent,
+  }), p, [mint2]));
+
+  const targets = [configPda()[0], w.config.pointReserveToken];
+  const saved = await Promise.all(targets.map((k) => w.connection.getAccountInfo(k, "confirmed")));
+  saved.forEach((s, i) => assert.ok(s, `${targets[i].toBase58()} 없음`));
+  try {
+    for (const k of targets) await surfnet(w, "surfnet_setAccount", [k.toBase58(), { lamports: 0, data: "" }]);
+    const ix = await buildInitConfigInstruction({
+      program: w.program, authority: p.publicKey, paymentMint: mint2.publicKey,
+      platformToken: w.config.platformToken, adFeeBps: 1000, creatorBps: 4000, pointBps: 2000,
+      pointReserveToken: w.config.pointReserveToken,
+    });
+    const text = await sendRejected(w, await buildSigned(w, [ix], p));
+    log(errorLine(text));
+    assert.ok(hasAnchorError(text, "ConstraintRaw", 2003, "payment_mint"), text);
+  } finally {
+    for (const [i, k] of targets.entries()) {
+      const s = saved[i]!;
+      await surfnet(w, "surfnet_setAccount", [k.toBase58(), {
+        lamports: s.lamports, data: s.data.toString("hex"), owner: s.owner.toBase58(), executable: s.executable,
+      }]);
+    }
+  }
+  const restored = await Promise.all(targets.map((k) => w.connection.getAccountInfo(k, "confirmed")));
+  restored.forEach((r, i) => {
+    assert.ok(r && r.data.equals(saved[i]!.data) && r.lamports === saved[i]!.lamports && r.owner.equals(saved[i]!.owner),
+      `${targets[i].toBase58()} 되살리기 실패`);
+  });
 });

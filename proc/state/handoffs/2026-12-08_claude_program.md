@@ -31,10 +31,10 @@
 |---|---|
 | `cargo test --lib` (`bun run test:unit` 앞부분) | 7 통과 |
 | `bun run test:unit` (TS 부분) | 26 통과, 0 실패 |
-| `localnet:up` → `program:build` → `program:deploy` → `seed:token` → `seed:onchain` → `test:scenario` | 시나리오 20 통과, 0 실패 (**SBPF v3 `.so`로**, 새 Surfpool에서) |
+| `localnet:up` → `program:build` → `program:deploy` → `seed:token` → `seed:onchain` → `test:scenario` | 시나리오 **27** 통과, 0 실패 (**SBPF v3 `.so`로**, 새 Surfpool에서. 20 + 보강한 "오류 실측" 7) |
 | `bun run typecheck` | 오류 없음 |
 
-- `pay` 계산 비용은 v0 빌드에서 약 66~69k CU, `Stack offset` 경고 없음. **v3 빌드에서는 다시 재지 않았다.**
+- `pay` 계산 비용: v0 빌드 약 66~69k CU, **v3 빌드 68,229 CU**(첫 코스 결제), `Stack offset` 경고 없음.
 - 시나리오는 새 체인에서만 통과한다(상태가 남아 있으면 20개 중 일부가 실패). 다시 돌리기 전에 `localnet:down` → `localnet:up`.
 
 ## devnet 배포 기록 (실패 원인·회수·최종 방법)
@@ -49,10 +49,18 @@
 
 ## onchain_program §11.4 "확인하지 못한 것" 결과
 
-1. CU·스택: v0 빌드로 측정 완료(약 66~69k CU, 스택 경고 없음). v3 재측정은 안 함.
+1. CU·스택: 측정 완료. v0 약 66~69k CU, v3 68,229 CU, 스택 경고 없음.
 2. devnet 배포: **완료** (위).
 3. Surfpool 실행: **완료** (시나리오 20).
-4. 오류 번호: 시나리오에서 확인한 것은 `6000`·`6001`·`6002`·`6003`·`6005`·`6006`·`6007`, `already in use`(`order_record` 재사용·`init_config` 두 번째), `2040`(본인 결제는 `6004`보다 먼저 `2040`). **아직 직접 확인 못 한 것**: `3010`·`3012`·`4100`·`2006`·`2003`.
+4. 오류 번호: **모두 실측, 명세와 다른 것 없음 → 프로그램 수정 없음.** 시나리오에서 `6000`·`6001`·`6002`·`6003`·`6005`·`6006`·`6007`, `already in use`(`order_record` 재사용·`init_config` 두 번째), `2040`(본인 결제는 `6004`보다 먼저 `2040`)을 확인했다. 보강 시험("오류 실측" 7개)에서 코드와 막힌 계정 이름까지 확인한 것:
+   - `3010` — 가게 서명 없는 인출(`merchant`), 공동 서명을 뺀 결제(`platform_signer`). 공동 서명을 빼도 주문 약속을 건너뛸 수 없다.
+   - `3012` — 금고 없는 가게로 결제(`merchant_vault`), 등록 안 된 제작자(`creator_escrow`).
+   - `2006` — 다른 가게의 `vault_token`, 다른 지갑의 `visit_record` 끼워 넣기.
+   - `4100` — 같은 프로그램을 `surfnet_cloneProgramAccount`로 다른 주소에 복제해 호출(로그 `AnchorError occurred.`, 계정 이름 없음).
+   - `2003` — decimals 2 민트로 `init_config`(`payment_mint`). Config가 있으면 init이 먼저라 `already in use`가 나므로, Config·포인트 재원을 `surfnet_setAccount`로 잠깐 지웠다가 같은 바이트로 되살린다(마지막 시험, 되살림까지 검사).
+   - `Custom(1)` Token-2022 — 토큰 부족 결제·예치(로그 `Error: insufficient funds`). `Custom(1)` 시스템 — SOL 적은 새 지갑의 첫 결제(로그 `Transfer: insufficient lamports …`). 둘 다 "처음 실패한 프로그램"으로 구분한다.
+   - `2001`은 시드 검사가 먼저 막아 정상 경로로는 안 난다(방어용, 미실측).
+   - 명세 `onchain_program.md` §5.1의 "확인" 칸과 §11.4 #1·#4를 고쳤다.
 5. JS 묶음: bun + Node(`tsx`)로 동작, `@anchor-lang/core` 1.1.2 고정. `workspaces`는 시험하지 않았다.
 6. devnet 시계 어긋남: 측정하지 않았다(만료 판정이 `now ≤ expires_at`이라 3b에서 여유를 두고 확인).
 7. Phantom: 3b 몫.
@@ -61,7 +69,7 @@
 ## 못 한 것
 
 - devnet 시연(시연 1·2 등)과 `demo:reset --new-cast`는 지시대로 돌리지 않았다. 그래서 `.keys/`의 지갑 키는 바뀌지 않았다.
-- v3 빌드의 CU 재측정, 위 4번의 미확인 오류 5개, devnet 시계 어긋남.
+- devnet 시계 어긋남. 오류 코드는 Surfpool에서만 실측했다(devnet에서 거절 거래를 보내 보지는 않았다).
 
 ## 다음 에이전트가 할 일
 
@@ -86,5 +94,5 @@
 
 - 프로그램: `solana program show AM1eBKjrPemS5bfFmHWBaRe7NrUxZVbAQn4rfJSW4YzA -u devnet` → Owner `BPFLoaderUpgradeab1e…`, Data Length 345280.
 - 시드: `bun run seed:onchain -- --cluster devnet`을 다시 돌려도 이미 있는 것은 건너뛴다(멱등).
-- 로컬 전체: `bun run localnet:up`(별도 터미널) → `program:build` → `program:deploy` → `seed:token` → `seed:onchain` → `bun run test:scenario` → 20 통과. 단위: `bun run test:unit` → Rust 7 + TS 26 통과.
+- 로컬 전체: `bun run localnet:up`(별도 터미널) → `program:build` → `program:deploy` → `seed:token` → `seed:onchain` → `bun run test:scenario` → 27 통과 (각 "오류 실측" 시험이 실제 오류 줄을 출력한다). 단위: `bun run test:unit` → Rust 7 + TS 26 통과.
 - v3 확인: `readelf -h src/anchor/target/deploy/ad_vault.so` → `Flags: 0x3`.
