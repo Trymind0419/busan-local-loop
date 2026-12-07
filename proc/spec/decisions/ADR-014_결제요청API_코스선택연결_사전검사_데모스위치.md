@@ -1,6 +1,6 @@
 # ADR-014 결제 요청 API — 코스 선택 연결 · `reward=0` · 사전 검사 · 시연 스위치
 
-- 상태: **Accepted** (2026-12-07, 2단계 설계 Claude. 오너 검토 전 — 병합 허락이 곧 승인이다)
+- 상태: **Accepted** (2026-12-07, 2단계 설계 Claude. 오너 승인 2026-12-08)
 - 근거: [PRD §3·§5](../prd_hackathon.md), [ADR-012](ADR-012_재방문보상허용_건당상한삭제_데모세부규칙확정.md), [ADR-013](ADR-013_온체인설계확정_계정형태_register_creator_리셋_order_id.md)
 - 반영 문서: [api/README.md](../api/README.md), [api/solana_pay.md](../api/solana_pay.md), [api/orders.md](../api/orders.md), [api/reads.md](../api/reads.md), [api/sqlite_schema.md](../api/sqlite_schema.md)
 

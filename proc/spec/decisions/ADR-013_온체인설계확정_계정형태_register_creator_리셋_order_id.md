@@ -1,6 +1,6 @@
 # ADR-013 온체인 설계 확정 — 토큰 계정 형태 · `register_creator` · 주문 약속 · 데모 리셋 · `order_id`
 
-- 상태: **Accepted** (2026-12-07, 2단계 설계 Claude. 오너 검토 전 — 병합 허락이 곧 승인이다)
+- 상태: **Accepted** (2026-12-07, 2단계 설계 Claude. 오너 승인 2026-12-08)
 - 근거: [ADR-012](ADR-012_재방문보상허용_건당상한삭제_데모세부규칙확정.md), [구현 초안 §5](../../plan/2026-12-07_구현초안.md) 설계 질문 1~4, [nfr §1](../nfr/security_compliance.md)
 - 반영 문서: [onchain_program.md](../architecture/onchain_program.md), [api/orders.md](../api/orders.md), [diagrams.md](../architecture/diagrams.md)
 

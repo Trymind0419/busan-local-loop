@@ -47,8 +47,8 @@
   - `creator`: `72hzoRc8SSkNJjUEDTnwJ9c9pcgXaSWrfd1mGZjRuPFz`
 
 ## 막힌 것 / 준비할 것
-- **devnet SOL 충전 (오너 조치, 3a의 devnet 배포를 막는다)**: `platform` 지갑에 **2.5 SOL 이상** ([Q-31](../spec/decisions/open_questions.md) — 배포 약 1 SOL 추정 + 업그레이드 버퍼 여유 + 시드). CLI `solana airdrop`이 공용 RPC 한도에 걸리므로 [공식 Faucet](https://faucet.solana.com)(GitHub 로그인 권장)을 쓴다. 나머지 지갑은 `seed:token`이 보충한다. 로컬 Surfpool 개발·테스트는 즉시 가능
-- **ADR-013·014 오너 검토**: 둘 다 "오너 검토 전"으로 병합했다. 특히 볼 곳 — 5번째 명령 `register_creator`, 제작자 본인 결제 = 코스 밖, 시연 스위치 `DEMO_SKIP_PRECHECK`, 재촬영 때 가게 A·관광객 주소가 바뀌는 리셋(`demo:reset --new-cast`), 서버가 먼저 서명하는 순서(ADR-014 #17)
+- ~~devnet SOL 충전~~ **해결 (2026-12-08)**: 오너가 [공식 Faucet](https://faucet.solana.com)으로 `platform` 지갑 충전, devnet 잔액 **5 SOL** 확인 ([Q-31](../spec/decisions/open_questions.md), 권장 2.5 SOL 이상). 나머지 지갑은 `seed:token`이 보충한다. CLI `solana airdrop`은 공용 RPC 한도에 걸린다
+- ~~ADR-013·014 오너 검토~~ **승인 (2026-12-08)**
 - **Phantom 실기기 확인 전**: 서버가 미리 서명한 거래의 경고·변경 여부에 따라 촬영 경로가 갈린다 ([Q-30](../spec/decisions/open_questions.md), 3b 첫 작업)
 - 코드 없음 (`src/` 비어 있음 — 3a부터 작성)
 
