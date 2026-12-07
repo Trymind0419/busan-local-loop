@@ -174,7 +174,7 @@ async function main() {
   const prev: Deployment | null = existing;
   const prevMerchant = (key: string) => prev?.merchants.find((m) => m.key === key);
   const merchantEntry = (id: string, key: "merchant_a" | "merchant_b") => ({
-    ...(prevMerchant(key) ?? {}),
+    ...(prevMerchant(key)?.wallet === keys[key].publicKey.toBase58() ? prevMerchant(key) : {}),
     id,
     key,
     wallet: keys[key].publicKey.toBase58(),
@@ -186,9 +186,15 @@ async function main() {
     token_program: TOKEN_2022_PROGRAM_ID.toBase58(),
     payment_mint: mint.toBase58(),
     platform: { wallet: platform.publicKey.toBase58(), token_account: paymentAta(platform.publicKey, mint).toBase58() },
-    creators: prev?.creators?.length
-      ? prev.creators
-      : [{ id: "creator-1", key: "creator", wallet: loadKey(env, "creator").publicKey.toBase58() }],
+    // 제작자 지갑은 항상 .keys 기준. 같은 지갑일 때만 2번이 채운 escrow 주소를 이어 쓴다
+    creators: [
+      {
+        ...(prev?.creators?.[0]?.wallet === loadKey(env, "creator").publicKey.toBase58() ? prev.creators[0] : {}),
+        id: "creator-1",
+        key: "creator",
+        wallet: loadKey(env, "creator").publicKey.toBase58(),
+      },
+    ],
     merchants: [merchantEntry("merchant-a", "merchant_a"), merchantEntry("merchant-b", "merchant_b")],
     tourists: [
       { id: "tourist-1", key: "tourist_1", wallet: keys.tourist_1.publicKey.toBase58(), token_account: paymentAta(keys.tourist_1.publicKey, mint).toBase58() },
