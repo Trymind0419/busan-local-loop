@@ -4,6 +4,8 @@
 
 ## 1. ERD (논리 모델)
 
+> 아래 ERD는 **논리 모델**이다. 데모에서 만들 DB 테이블은 [sqlite_schema §2](../api/sqlite_schema.md)의 8개뿐이다. `PAYMENT`·`ALLOCATION`은 `orders`의 영수증 캐시 칸과 온체인 `OrderRecord`·결제 거래로, `DEPOSIT_LEDGER`·`POINT_LEDGER`는 온체인 계정(`MerchantVault`·`vault_token`·`TouristPoints`)으로 대신하고 DB에 만들지 않는다. `USER`는 지갑 주소다. `ORDER.course_id`는 `order_attestations.course_id`, `reward_applied`는 `orders.rewarded`다.
+
 ```mermaid
 erDiagram
     USER ||--o{ MERCHANT : "소유"
@@ -115,4 +117,4 @@ erDiagram
 | 추천 노출 필터 | 서버가 온체인 금고 잔액 조회 | 금고 잔액 `≥ 3,000`(설정값)인 가게만 추천 목록 노출 |
 | 개인정보 | 오프체인 전용 | 공개 체인 기록 금지 |
 
-계정의 시드·필드·크기와 명령은 [onchain_program.md](onchain_program.md), 서버 DB 테이블은 [api/README §4](../api/README.md), 결정은 [ADR-013](../decisions/ADR-013_온체인설계확정_계정형태_register_creator_리셋_order_id.md)을 따른다.
+계정의 시드·필드·크기와 명령은 [onchain_program.md](onchain_program.md), 서버 DB 테이블(DDL)은 [api/sqlite_schema.md](../api/sqlite_schema.md), 결정은 [ADR-013](../decisions/ADR-013_온체인설계확정_계정형태_register_creator_리셋_order_id.md)을 따른다.

@@ -30,16 +30,16 @@
 ### 2.2 Claude — 설계 도면
 | 문서 | 내용 |
 |---|---|
-| `proc/spec/architecture/onchain_program.md` | 계정(PDA 시드, 필드, 크기), 명령(인자, 서명자, 검사 순서, 토큰 이동), 오류 코드, 광고비 계산(min·floor·잔여분) |
+| `proc/spec/architecture/onchain_program.md` | 계정(PDA 시드, 필드, 크기), 명령(인자, 서명자, 검사 순서, 토큰 이동), 오류 코드, 광고비 계산(`floor(결제액 × 10%)`, 건당 상한 없음, 40/20/40 내림·잔여분 플랫폼 — ADR-012) |
 | `proc/spec/api/` | 주문 생성·조회 API, Solana Pay transaction request(GET/POST) 계약, 서버의 코스 정보 서명 형식 |
 | `proc/spec/architecture/diagrams.md` | 구성도, 결제 거래 순서도, 주문 상태 전이 (mermaid) |
 | `proc/spec/decisions/ADR-0NN_*.md` | 설계 중 내린 결정. 예: 보상 없는 결제를 별도 명령으로 둘지 (Q-25) |
 - 화면 목록은 [features.md](../FSD/features.md) §1 Must와 §4를 그대로 쓴다. 바꿀 때만 고친다.
-- 기존 다이어그램(Claude Design 보드)은 [claude_design/](../architecture/claude_design/README.md)에 있다. 에이전트는 `board_text.md`를 읽는다. `1_prd_simple`이 현재 기준이고, `2_full_pre_prd`는 PRD 이전이라 참고만 한다.
+- 기존 다이어그램(Claude Design 보드)은 [claude_design/](../architecture/claude_design/README.md)에 있다. 최신 도면은 [diagrams.md](../architecture/diagrams.md)다. `1_prd_simple` 보드는 모양·흐름 참고용이고 숫자는 ADR-012 이전(건당 상한 3,000·재방문 0원·회수 97,000)이라 쓰지 않는다. `2_full_pre_prd`는 PRD 이전이라 참고만 한다.
 - 시간 상한: 2~3시간
 
 ### 2.3 Claude — 개발 순서
-1. `claude/program`: Anchor 프로그램 + 테스트 (Surfpool). `deposit` → `pay`(한 거래) → `withdraw`(가게 서명만) → 주문 재결제 거절 → 예산 부족·보상 없는 결제
+1. `claude/program`: [onchain_program §11](../architecture/onchain_program.md)의 순서. 명령 5개(`init_config`·`register_creator`·`deposit`·`pay`·`withdraw`) + `src/shared/` + 시드 스크립트 3개 + 필수 테스트 3줄 (Surfpool)
 2. devnet 배포, 결제 토큰 발행, 시드 데이터 등록
 3. `claude/web`: 가게 주문 화면·QR → 관광객 결제 화면 → 시연용 정산 내역 → 코스 목록·추천
 - 1이 끝나면 인수인계 파일을 쓰고 **바로 Codex 검수를 요청**한다. Claude는 그동안 3을 진행한다 (검수를 마지막 한 번으로 미루지 않는다).
@@ -48,7 +48,7 @@
 - 명세 일치: PRD, [settlement_rules](../rules/settlement_rules.md), [seed_data §4](../FSD/seed_data.md)의 숫자 (12,345 → 1,234 → 493 / 246 / 495 포함)
 - 온체인 보안: 서명자 검사, PDA 시드·bump, 계정 소유자·mint 검사, 금액 오버플로, 플랫폼 키 인출 거절, 같은 주문 재결제 거절, 만료 검사
 - 한 거래 원자성: 어느 단계든 실패하면 잔액·기록이 바뀌지 않는다
-- 테스트가 실제로 돌고 통과하는지 (Surfpool/`anchor test`)
+- 테스트가 실제로 돌고 통과하는지: [onchain_program §11.2](../architecture/onchain_program.md)의 순서(`localnet:up` → `program:build` → `program:deploy` → `seed:token` → `seed:onchain` → `test:unit`·`test:scenario`). `anchor test`는 쓰지 않는다 (이 PC에서 내장 Surfpool이 실패, ADR-013)
 
 ## 3. 일정 (권장, D-2 기준)
 

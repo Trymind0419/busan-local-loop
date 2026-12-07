@@ -55,11 +55,11 @@
 | [rules/settlement_rules.md](rules/settlement_rules.md) | 토큰·QR·보증금·차감·포인트·NFT·환불·부정 방지 규칙 |
 | [rules/permission_rules.md](rules/permission_rules.md) | 역할별 권한(RBAC), 인증 |
 | [architecture/data_model.md](architecture/data_model.md) | 데이터 모델(ERD 초안), 온체인/오프체인 경계 |
-| [architecture/onchain_program.md](architecture/onchain_program.md) | **온체인 프로그램 설계** — 계정(PDA 시드·필드·크기), 명령 5개(인자·서명자·검사 순서·토큰 이동), 오류 코드, 광고비 계산, 시연 대응 |
-| [architecture/diagrams.md](architecture/diagrams.md) | **ADR-012 기준 최신 도면** — 구성도, 돈 흐름, 계정 관계, 결제 순서도, `pay` 검사 순서, 주문·추천 노출 상태 전이, 인출 권한 (mermaid) |
+| [architecture/onchain_program.md](architecture/onchain_program.md) | **온체인 프로그램 설계** — 환경 기준·소스 배치, 계정(PDA 시드·필드·`8 + INIT_SPACE`·Rent), 명령 5개(인자·컴파일 확인한 `#[account(...)]` 제약·검사 순서·토큰 이동), 오류 코드, 광고비 계산, 시드·리셋 스크립트 입출력, `.env`·`src/shared/` 규격, 시연 대응, 빌드·테스트·배포 절차 |
+| [architecture/diagrams.md](architecture/diagrams.md) | **ADR-012 기준 최신 도면** — 시스템 구성과 온·오프체인 경계, 돈 흐름, 계정 관계, 결제 순서도(Solana Pay·웹 QR 폴백·예산 부족 재승인), `pay` 검사 순서, 주문·추천 노출 상태 전이, 인출 권한 (mermaid) |
 | [architecture/claude_design/](architecture/claude_design/README.md) | Claude Design 보드 원본 (ADR-012 이전 숫자, 참고용) |
 | [architecture/tech_stack.md](architecture/tech_stack.md) | 확정 기술 스택 및 개발·배포 환경 |
-| [api/](api/README.md) | **API 설계** — 주문 생성·조회, Solana Pay transaction request(GET/POST)와 서버의 코스 정보 서명(공동 서명), 조회·데모 API |
+| [api/](api/README.md) | **API 설계** — 주문 생성·조회와 스플릿 영수증(`SplitReceiptCard`) 구조, Solana Pay transaction request(GET/POST)와 서버의 코스 정보 서명(공동 서명), 웹 결제 QR 폴백 계약, 조회·데모 API, SQLite DDL |
 | [nfr/security_compliance.md](nfr/security_compliance.md) | 보안, 개인정보, 국내 규제 위험 |
 | [work-rules/ai_rules.md](work-rules/ai_rules.md) | 이 명세로 개발할 AI의 행동 규칙 |
 | [work-rules/roadmap.md](work-rules/roadmap.md) | 단계별 로드맵과 검증 체크리스트 |

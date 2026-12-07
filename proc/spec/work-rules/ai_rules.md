@@ -45,7 +45,7 @@
 - 개인정보를 온체인에 기록하지 않는다.
 - 법률 판단을 내리지 않는다. 규제 관련 내용은 "검토 필요"로만 표시한다.
 - 기술 스택은 [ADR-008](../decisions/ADR-008_기술스택_웹앱_Anchor.md) 및 [tech_stack.md](../architecture/tech_stack.md)를 따른다. 코드는 이 WSL 저장소의 `src/`에, SQLite DB는 `data/`에 둔다.
-- 비밀 키(`.keys/`, `*-keypair.json`)와 `.env*`는 절대 Git에 커밋하지 않는다.
+- 비밀 키(`.keys/`, `*-keypair.json`)와 `.env`·`.env.*`는 절대 Git에 커밋하지 않는다. 값이 예시뿐인 `.env.example`만 예외다 ([onchain_program §10.1](../architecture/onchain_program.md), `.gitignore`의 `!.env.example`).
 - `input/`은 명시적 지시 없이 수정하지 않는다. `proc/archive/`, `proc/knowhow/`는 열람하지 않는다.
 
 ## 5. 문서 갱신

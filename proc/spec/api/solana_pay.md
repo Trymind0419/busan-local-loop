@@ -1,16 +1,19 @@
 # Solana Pay transaction request 계약 · 서버의 코스 정보 서명
 
-> 엔드포인트 `/api/pay/{order_id}`. Solana Pay [transaction request](https://docs.solanapay.com/spec#specification-transaction-request) 규격을 따른다. 이 문서는 **서버가 만드는 거래의 정확한 모양**과 **서버의 코스 정보 서명 형식**을 정한다. 온체인 계정·인자는 [onchain_program §3.4](../architecture/onchain_program.md)가 기준이다. 결정 근거: [ADR-014](../decisions/ADR-014_결제요청API_코스선택연결_사전검사_데모스위치.md).
+> 엔드포인트 `/api/pay/{order_id}`. Solana Pay [transaction request 규격 v1.0](https://github.com/solana-foundation/pay/blob/main/typescript/packages/solana-pay/spec/SPEC.md)을 따른다 (오류 본문만 [v1.1 알파](https://github.com/solana-foundation/pay/blob/main/typescript/packages/solana-pay/spec/SPEC1.1.md). 옛 주소 `docs.solanapay.com`은 사라졌다). 이 문서는 **서버가 만드는 거래의 정확한 모양**과 **서버의 코스 정보 서명 형식**을 정한다. 온체인 계정·인자는 [onchain_program §3.4](../architecture/onchain_program.md)가 기준이다. 결정 근거: [ADR-014](../decisions/ADR-014_결제요청API_코스선택연결_사전검사_데모스위치.md).
 
 ## 1. QR이 담는 것
 
 | QR | 내용 | 열리는 곳 |
 |---|---|---|
-| Solana Pay QR | `solana:https://<PUBLIC_BASE_URL>/api/pay/<order_id>` (쿼리가 없으므로 URL 인코딩하지 않는다) | Phantom 등 지갑 앱의 스캐너 |
-| 웹 결제 QR (폴백) | `https://<PUBLIC_BASE_URL>/tourist/pay/<order_id>` | 휴대폰 카메라 → 브라우저 → 지갑 연결 |
+| Solana Pay QR | `solana:<PUBLIC_BASE_URL>/api/pay/<order_id>` (쿼리가 없으므로 URL 인코딩하지 않는다) | 휴대폰 기본 카메라(`solana:` 링크로 지갑이 열린다) 또는 지갑 앱의 스캐너. Phantom의 공식 안내는 "링크 클릭 또는 카메라 앱 스캔"뿐이라 **두 방법을 모두 시험한다** (§8) |
+| 웹 결제 QR (폴백) | `<PUBLIC_BASE_URL>/tourist/pay/<order_id>` (`web_pay_url`) | 휴대폰 카메라 → 브라우저 → "Phantom에서 열기" → 지갑 연결 |
+| Phantom 바로 열기 QR (폴백의 지름길) | `https://phantom.com/ul/browse/<URL 인코딩한 web_pay_url>?ref=<URL 인코딩한 PUBLIC_BASE_URL>` (`phantom_browse_url`) | 휴대폰 카메라 → Phantom 인앱 브라우저에서 같은 웹 결제 화면이 바로 열린다 |
 
+- `PUBLIC_BASE_URL`은 **스킴을 포함하고 끝에 `/`가 없는** 값이다 (예: `https://abc.trycloudflare.com`, [onchain_program §10.1](../architecture/onchain_program.md)). `solana_pay_url = "solana:" + PUBLIC_BASE_URL + "/api/pay/" + order_id`. 휴대폰 지갑은 HTTPS만 연다: 값이 `https:`가 아니면(비워 둔 `http://localhost:…`) 지갑이 Solana Pay 링크를 거절하므로 PC 시험에서는 웹 결제 화면만 된다. [orders](orders.md) 예시의 `https://<host>`가 이 값이다.
 - 두 경로는 **같은 거래 조립 엔드포인트**(`POST /api/pay/{order_id}`)를 쓴다. 웹 화면은 지갑 대신 자기가 POST를 보낸다.
-- 웹 QR을 Phantom 인앱 브라우저로 바로 열고 싶으면 `https://phantom.app/ul/browse/<URL 인코딩한 web_pay_url>?ref=<URL 인코딩한 PUBLIC_BASE_URL>`를 QR에 넣는 방법을 3b가 시험한다 (Phantom 유니버설 링크, 실제 동작은 확인 필요).
+- "Phantom 바로 열기" 링크는 Phantom 문서가 **QR을 카메라로 스캔해 인앱 브라우저에서 페이지를 여는 용도**로 안내하는 유니버설 링크다. 호스트는 `phantom.com`이다 (`phantom.app`은 301로 넘어가고 iOS 앱 연결 파일이 없다 — 2026-12-07 확인). `url`과 `ref` 둘 다 URL 인코딩한다. 가게 QR 패널의 웹 결제 탭은 이 QR을 먼저, 일반 주소 QR을 그 아래에 보여 준다. 실기기 동작은 §8에서 확인한다.
+- Phantom 인앱 브라우저는 `https://`(또는 `localhost`) 페이지에만 지갑을 주입한다.
 - 휴대폰이 접속하려면 HTTPS가 필요하다 (로컬 서버면 HTTPS 터널).
 
 ## 2. `GET /api/pay/{order_id}` — 메타데이터
@@ -19,17 +22,17 @@
 
 응답 `200`
 ```json
-{ "label": "광안리 파도 카페", "icon": "https://<PUBLIC_BASE_URL>/icon.png" }
+{ "label": "광안리 파도 카페", "icon": "<PUBLIC_BASE_URL>/icon.png" }
 ```
 
-- `label`은 가게 이름. `icon`은 **절대 주소의 PNG/SVG/WebP** (3b가 `public/icon.png`를 둔다).
+- `label`은 가게 이름. `icon`은 **절대 주소의 SVG·PNG·WebP** (3b가 `public/icon.png`를 둔다. GIF·JPEG는 지갑이 형식 오류로 거절한다). 응답 헤더는 `Content-Type: application/json`.
 - 없는 주문이면 `404` + `{"message":"주문을 찾을 수 없습니다","code":"ORDER_NOT_FOUND"}`. 만료·결제 여부는 GET에서 막지 않는다 (POST에서 안내).
 
 ## 3. `POST /api/pay/{order_id}` — 거래 조립
 
 요청
 - 헤더 `Content-Type: application/json`
-- 쿼리(선택) **`reward=0`**: 보상 없이 결제 (§6 재승인 흐름). 생략하면 "보상 가능하면 보상"이다.
+- 쿼리(선택) **`reward=0`**: 보상 없이 결제 (§6 재승인 흐름). 생략하면 "보상 가능하면 보상"이다. 금고 예산이 충분한 코스 결제에는 무시된다 (§3.1 6단계).
 - 본문 `{ "account": "<관광객 지갑 공개키, base58>" }` (Solana Pay 표준)
 
 응답 `200`
@@ -40,7 +43,7 @@
 }
 ```
 
-- `message`는 지갑이 승인 화면에 보여줄 수 있는 한 줄이다. 보상 없는 결제는 `"광안리 파도 카페 30,000원 · 보상 없음"`, 코스 밖은 `"광안리 파도 카페 20,000원 · 코스 밖 결제: 보상 없음"`.
+- `message`는 지갑이 승인 화면에 보여줄 수 있는 한 줄이다 (**80자 이내** — 규격 v1.1은 앞 80자 표시만 보장한다). 보상 없는 결제는 `"광안리 파도 카페 30,000원 · 보상 없음"`, 코스 밖은 `"광안리 파도 카페 20,000원 · 코스 밖 결제: 보상 없음"`.
 - 오류는 §7.
 
 ### 3.1 서버 처리 순서
@@ -50,10 +53,15 @@
 | 1 | 주문이 DB에 있다 | `ORDER_NOT_FOUND` 404 | 그대로 검사 |
 | 2 | 아직 결제되지 않았다 (DB `paid` 아님, `OrderRecord` PDA 없음) | `ORDER_ALREADY_PAID` 409 | **건너뜀** → 프로그램이 `already in use`로 거절 (시연 3) |
 | 3 | 만료 전이다 (`now ≤ expires_at`) | `ORDER_EXPIRED` 410 | **건너뜀** → 프로그램이 `6001 OrderExpired`로 거절 (시연 3) |
-| 4 | `account`가 올바른 공개키, 결제 토큰 ATA 있음, 토큰 잔액 `≥ amount`, SOL `≥` 추정 필요액(첫 결제 `0.006`, 이후 `0.003` SOL. 이미 있는 PDA만큼 뺀다) | `INVALID_REQUEST` / `NO_TOKEN_ACCOUNT` / `INSUFFICIENT_TOKEN` / `INSUFFICIENT_SOL` | 그대로 검사 |
+| 4 | `account`가 올바른 공개키, **주문의 가게 지갑이 아님**, 결제 토큰 ATA 있음, 토큰 잔액 `≥ amount`, SOL `≥` 필요액 (아래) | `INVALID_REQUEST` / `SELF_PAYMENT` / `NO_TOKEN_ACCOUNT` / `INSUFFICIENT_TOKEN` / `INSUFFICIENT_SOL` | 그대로 검사 |
 | 5 | **코스 귀속 판정** → `on_course`, `creator` (아래) | — | 그대로 |
-| 6 | **보상 기대 판정** → `expect_reward` (아래). 보상이면 금고 잔액 `≥ floor(amount × 10%)` | `REWARD_UNAVAILABLE` 409 | **잔액 검사만 건너뜀** → 프로그램이 `6002 InsufficientVaultBalance`로 거절 (별도 검증 1) |
-| 7 | 거래 조립(§4) → `getLatestBlockhash('confirmed')` → `platform_signer` 부분 서명(§5) → `order_attestations` 기록 → 응답 | `RPC_ERROR` 502 | 그대로 |
+| 6 | **보상 기대 판정** → `expect_reward` (아래). 보상이면 금고 잔액 `≥ floor(amount × 10%)` | `REWARD_UNAVAILABLE` 409 | **잔액 검사만 건너뜀** → 프로그램이 `6002 InsufficientVaultBalance`로 거절 (별도 검증 1). `reward=0` 판정의 금고 조회는 건너뛰지 않는다 |
+| 7 | `getLatestBlockhash('confirmed')` → 거래 조립(§4) → **직렬화해 되읽기** → `platform_signer` 부분 서명(§5) → `order_attestations` 기록 → 응답 | `RPC_ERROR` 502 | 그대로 |
+
+4단계 — SOL 필요액 (상수로 박지 않는다)
+- `필요액 = 수수료 10,000 lamports(서명 2개 × 5,000) + 새로 만들 계정의 Rent 합`. 새로 만들 계정: `OrderRecord`(항상), `VisitRecord`·`TouristPoints`(그 PDA가 아직 없을 때만).
+- Rent는 `getMinimumBalanceForRentExemption(계정 크기)`로 **그 클러스터에서 읽는다** (크기는 [onchain_program §2](../architecture/onchain_program.md), 서버 시작 때 한 번 읽어 10분 캐시). 클러스터마다 다르다: 2026-12-07 실측 devnet 첫 결제 `1,845,975` lamports(약 `0.0019` SOL)·이후 `790,225`(약 `0.0008` SOL), Surfpool 1.9.0은 첫 결제 `3,632,040`(약 `0.0036` SOL)·이후 `1,549,240`, LiteSVM은 첫 결제 `4,972,480`(약 `0.005` SOL) (수수료 `10,000` 포함, [onchain_program §2.8](../architecture/onchain_program.md) 표).
+- 모자라면 `INSUFFICIENT_SOL` + `details.required_lamports`, `details.balance_lamports`.
 
 5단계 — 코스 귀속 (`on_course`, `creator`)
 - `course_selections`에 `account`의 선택이 있고 유효기간(1시간) 안이며, 그 코스의 `course_stops`에 이 주문의 가게가 있으면 `on_course = true`, `creator` = 그 코스의 제작자.
@@ -62,19 +70,24 @@
 
 6단계 — 보상 기대 (`expect_reward`)
 - `on_course == false` → `false`
-- 쿼리 `reward=0` → `false`
+- 쿼리 `reward=0` → `on_course == true`이면 **금고 잔액 `< floor(amount × 10%)`일 때만** `false`. 금고가 충분하면 `reward=0`을 무시하고 `true`로 만든다 (광고비 회피 방지, settlement §4.2. 응답의 `expect_reward`와 `message`는 실제 판정대로 준다). 이 금고 조회는 `DEMO_SKIP_PRECHECK=true`여도 건너뛰지 않는다 (별도 검증 1은 실패 직후 금고가 여전히 부족하므로 그대로 `false`가 된다).
 - 그 외 → `true`
 
 POST는 여러 번 불러도 안전하다 (돈은 움직이지 않고 `order_attestations`에 한 줄이 남을 뿐이다). 부를 때마다 새 blockhash로 새 거래가 나온다.
 
+**받은 거래는 약 30초 안에 승인해야 한다.** blockhash는 150블록 동안만 유효하고(Solana 문서 "약 30초", 2026-12-07 devnet 실측 약 36초), 서버가 미리 서명한 거래는 지갑이 blockhash를 바꿀 수 없다. 늦으면 지갑·화면이 POST를 다시 불러 새 거래를 받는다.
+
 ## 4. 서버가 만드는 거래의 정확한 모양
 
-- **legacy `Transaction`**, 명령 **1개**: `ad_vault::pay`. `ComputeBudget` 명령은 넣지 않는다 (기본 한도 200,000 CU 안에 든다. 3a 실측이 150,000을 넘으면 그때 `SetComputeUnitLimit`을 앞에 추가하고 이 문서를 고친다).
+- **legacy `Transaction`**, 명령 **1개**: `ad_vault::pay`. 조립은 `src/shared/tx.ts`의 `buildPayTransaction`으로 한다 (스크립트·테스트와 같은 함수). `ComputeBudget` 명령은 넣지 않는다 (계정 생성 3개 + 이동 2개까지의 뼈대가 54,000~57,000 CU였다. 3a가 잰 완성본이 160,000을 넘으면 그때 `SetComputeUnitLimit`을 앞에 추가하고 이 문서를 고친다 — 그래도 869바이트).
 - **fee payer = `account`(관광객)** — 첫 번째 서명 자리. `recentBlockhash` = 7단계에서 받은 값. (Solana Pay 규격: 서명이 들어 있는 거래를 받은 지갑은 fee payer·blockhash를 바꾸지 않고 서명만 검증·추가한다.)
 - 인자 `pay(order_id: u64, amount: u64, expires_at: i64, on_course: bool, expect_reward: bool)` — DB 주문 값 + 5·6단계 결과.
 - 계정 18개를 [onchain_program §3.4](../architecture/onchain_program.md)의 **순서와 mut/signer 플래그 그대로** 넣는다. 주소 계산: `config`·`merchant_vault`·`vault_token`·`creator_escrow`·`creator_token`·`tourist_points`·`visit_record`·`order_record`는 `src/shared/pda.ts`, `tourist_token`은 관광객의 결제 토큰 ATA(Token-2022 프로그램 기준으로 계산), `merchant_receive_token`은 주문의 수취 계정, `platform_token`·`point_reserve_token`은 `Config`에 저장된 주소.
-- 서명자: 관광객(빈 자리), `platform_signer`(채움). 직렬화는 `serialize({ requireAllSignatures: false, verifySignatures: false })`.
-- 크기 약 830바이트 (한도 1,232). 3a가 고정한 크기 테스트를 3b도 같은 조립 함수로 돌린다.
+- **서명 전에 한 번 직렬화해 되읽는다**: `Transaction.from(tx.serialize({ requireAllSignatures: false, verifySignatures: false }))`로 되읽은 거래에 `partialSign(platform_signer)`를 한다. Solana Pay 규격의 필수 사항이다 (계정 키 순서를 고정해 서명한 메시지와 지갑이 받는 메시지가 같게 한다).
+- 서명자: 관광객(빈 자리), `platform_signer`(채움). 응답의 직렬화도 `serialize({ requireAllSignatures: false, verifySignatures: false })`.
+- 관광객이 아닌 서명자는 모두 미리 서명되어 있어야 한다 (비어 있으면 지갑이 거래를 거절한다 — 규격). 이 거래의 서명자는 둘뿐이라 조건을 만족한다.
+- 크기 **829바이트** (실측, 한도 1,232, base64 1,108자). 3a가 고정한 크기 테스트를 3b도 같은 조립 함수로 돌린다 ([onchain_program §3.4](../architecture/onchain_program.md)).
+- 응답의 서명 자리: `[0]` 관광객(fee payer) = 0으로 찬 64바이트, `[1]` `platform_signer` = 메시지에 대한 유효한 Ed25519 서명.
 
 ## 5. 서버의 코스 정보 서명 — 형식
 
@@ -89,7 +102,7 @@ POST는 여러 번 불러도 안전하다 (돈은 움직이지 않고 `order_att
 | **제작자** | 계정 `creator_escrow`, `creator_token` (그 코스의 제작자 PDA) |
 | 보상 조건 | 인자 `expect_reward` (6단계 판정 결과) |
 | 관광객 | fee payer, `tourist_token`·`tourist_points`·`visit_record`가 그 지갑 기준 |
-| 유효 시간 | `recentBlockhash` (약 60~90초) |
+| 유효 시간 | `recentBlockhash` (150블록 ≈ 30초. devnet 실측 약 36초) |
 
 관광객이 인자·계정을 하나라도 바꾸면 공동 서명이 무효가 되어 **거래가 실행되기 전에 런타임 서명 검증에서 거절**된다. 프로그램은 공동 서명자가 `config.authority`인지만 본다.
 
@@ -125,39 +138,67 @@ POST는 여러 번 불러도 안전하다 (돈은 움직이지 않고 `order_att
 - `platform_signer` 키가 유출되면 아무 `on_course`·금액이나 서명할 수 있다. 실서비스는 키 보관(HSM·KMS)·멀티시그·서명 정책을 검토한다.
 - 서버가 코스 귀속을 거짓으로 서명해도 그 사실은 `OrderRecord`와 감사 기록으로 사후에 드러난다.
 
-## 6. 관광객 화면의 승인·확인 흐름 (`/tourist/pay/[orderId]`)
+## 6. 웹 결제 QR 폴백 계약 — 관광객 화면의 승인·확인 흐름 (`/tourist/pay/[orderId]`)
+
+Phantom이 Solana Pay QR을 열지 못할 때의 **공식 예비 경로**다 (PRD §5). 예비 경로지만 예산 부족 재승인(별도 검증 1)과 프로그램 거절 사유 표시는 이 화면에서만 완전하게 된다. 그래서 가게 QR 패널(`QrOrderPanel`)은 처음부터 두 QR을 탭으로 함께 보여 준다.
+
+| 항목 | 계약 |
+|---|---|
+| QR 내용 | `web_pay_url`(`<PUBLIC_BASE_URL>/tourist/pay/<order_id>`) 또는 그것을 Phantom 인앱 브라우저로 바로 여는 `phantom_browse_url` (§1). 둘 다 `POST /api/orders` 응답에 있고 일반 휴대폰 카메라로 열린다 |
+| 여는 곳 | 휴대폰 브라우저 또는 Phantom 인앱 브라우저. 지갑이 주입되지 않은 일반 브라우저면 화면이 "Phantom에서 열기" 버튼(`https://phantom.com/ul/browse/<URL 인코딩한 현재 주소>?ref=<URL 인코딩한 PUBLIC_BASE_URL>`)을 보여 준다 |
+| 지갑 연결 | Solana Wallet Adapter. 연결된 지갑 주소가 `account`가 된다 |
+| 거래 받기 | **Solana Pay 경로와 같은** `POST /api/pay/{order_id}` (`{ "account": "<연결한 지갑>" }`). 응답도 같다 (`transaction`, `message`) |
+| 서명 | 지갑 `signTransaction`(서명만). 화면은 거래를 **고치지 않는다** (명령 추가·fee payer·blockhash 변경 금지 — 공동 서명이 깨진다). Wallet Adapter가 `signTransaction`을 내놓지 않으면 `window.phantom.solana.signTransaction`을 직접 부른다 (Phantom 문서에 "wallet standard 구현에는 없다"는 문구가 있다 — 3b 확인) |
+| 서명 뒤 검사 | 지갑이 돌려준 거래의 메시지 바이트가 받은 것과 같은지 비교한다. 다르면(지갑이 명령을 덧붙였으면) 보내지 않고 "지갑이 거래를 바꿨습니다"를 보여 준다 (§8) |
+| 승인 시간 | 거래를 받은 뒤 약 30초. 넘기면 `Blockhash not found`가 나오고 화면이 POST를 다시 불러 새 거래로 다시 묻는다 |
+| 제출 | 화면이 `sendRawTransaction(서명된 바이트, { skipPreflight: false, preflightCommitment: "confirmed" })` |
+| 확인 | `GET /api/orders/{order_id}` 1.5초 폴링 → `status == "paid"`와 `receipt` → `SplitReceiptCard` ([orders §3.2](orders.md)) |
+| 화면 상태 | `loading` → `ready`(가게·금액·예상 보상) → `signing` → `submitted`(온체인 확인 대기) → `paid`(영수증) / `no_reward_offer`(6002·`REWARD_UNAVAILABLE`) / `rejected`(만료·이미 결제·기타) |
+| 처음 열었을 때·폴링 중 | `order.status == "paid"` → 영수증(`paid`). `"expired"` → `rejected`(만료). `reward_preview.status == "budget_short"` → `no_reward_offer`. **단 `/api/config`의 `demo_skip_precheck == true`이면 세 경우 모두 "결제 시도 (거절 확인용)" 버튼을 함께 보여 주고, 누르면 `reward` 쿼리 없이 `POST /api/pay/{id}` → 서명 → 전송해 프로그램의 거절(`already in use`·`6001`·`6002`)을 아래 4번 오류 표대로 보여 준다** (시연 3, 별도 검증 1) |
+| 승인 전 표시 | 가게명, 원화 결제 금액(`30,000원`), 연결 코스명, 예상 적립 포인트 또는 "보상 없음" 사유 ([orders §3](orders.md)의 `reward_preview.status`). 블록체인 용어를 쓰지 않는다 |
+
+흐름
 
 1. `GET /api/orders/{id}?wallet=<지갑>`으로 가게·금액·예상 보상을 보여준다 (`reward_preview`). 코스 선택 상태를 같이 보여주고, 이 화면에서 바로 고르거나 해제할 수 있게 한다 (`PUT /api/tourist/course`).
-2. "결제" 버튼 → `POST /api/pay/{id}` → 받은 거래를 지갑 **`signTransaction`으로 서명만** 받는다 → 화면이 `sendRawTransaction`(preflight 켬)으로 보낸다. 이렇게 해야 프로그램 오류 코드(`6001`, `6002` 등)를 화면이 직접 받는다. (Phantom QR 경로는 지갑이 보내므로 화면은 §6의 4단계 폴링으로만 결과를 안다.)
-3. 성공 응답(서명)을 받으면 `GET /api/orders/{id}`를 1.5초 간격으로 불러 `status == "paid"`와 `receipt`가 오면 스플릿 영수증을 보여준다. **온체인 확인 전에는 성공 화면을 띄우지 않는다.**
+2. "결제" 버튼 → `POST /api/pay/{id}` → 받은 거래를 지갑 **`signTransaction`으로 서명만** 받는다 → 화면이 `sendRawTransaction`(preflight 켬)으로 보낸다. 이렇게 해야 프로그램 오류 코드(`6001`, `6002` 등)를 화면이 직접 받는다. (Solana Pay QR 경로는 지갑이 보내므로 화면은 3단계 폴링으로만 결과를 안다.)
+3. 성공 응답(서명)을 받으면 `GET /api/orders/{id}`를 1.5초 간격으로 불러 `status == "paid"`와 `receipt`가 오면 스플릿 영수증을 보여준다. **온체인 확인 전에는 성공 화면을 띄우지 않는다.** 폴링과 함께 `getSignatureStatuses([서명])`를 1.5초마다 본다. `err`가 있으면 그 오류(필요하면 `getTransaction`의 로그)에 아래 4번 오류 표를 그대로 적용한다 (`6002` → `no_reward_offer`). 전송 뒤 **60초** 동안 `paid`도 `err`도 아니면 `rejected`("거래가 확정되지 않았습니다. 다시 시도해 주세요")로 바꾸고, 주문이 만료 전이면 POST부터 다시 할 수 있게 한다 (blockhash가 이미 만료됐으므로 옛 거래가 뒤늦게 체결될 수 없다).
 4. 오류 처리:
 
 | 받은 오류 | 화면 |
 |---|---|
 | `6002 InsufficientVaultBalance` 또는 POST의 `REWARD_UNAVAILABLE` | 배너 `"광고 예산 부족 — 보상 없음"` + **"보상 없이 결제" 버튼** → `POST /api/pay/{id}?reward=0` → 새 거래를 다시 승인 (별도 검증 1) |
 | `6001 OrderExpired`, `ORDER_EXPIRED` | "주문이 만료되었습니다" (시연 3) |
-| `already in use`(대상 `order_record`), `ORDER_ALREADY_PAID` | "이미 결제된 주문입니다" (시연 3) |
-| `Blockhash not found` / 만료된 blockhash | POST를 다시 불러 새 거래로 재시도 (주문이 만료 전이면) |
+| 로그에 `already in use`가 있고 그 주소가 이 주문의 `order_record` PDA (`Custom(0)`만 보고 판단하지 않는다), `ORDER_ALREADY_PAID` | "이미 결제된 주문입니다" (시연 3) |
+| `Blockhash not found` / 만료된 blockhash (승인이 약 30초를 넘김) | POST를 다시 불러 새 거래로 재시도 (주문이 만료 전이면) |
+| `2040 ConstraintDuplicateMutableAccount`, `6004 SelfPayment`, POST의 `SELF_PAYMENT` | "가게 본인 지갑으로는 결제할 수 없습니다" |
+| 오류에 `SignatureFailure`가 있거나 메시지가 `/signature verification/i`에 맞음 (노드마다 문구가 다르다, [onchain_program §5.2](../architecture/onchain_program.md)) | "주문 내용이 바뀐 거래입니다 (거절됨)" (시연 3 변조) |
+| `Custom(1)` + 로그 `insufficient lamports` / `Custom(1)` + 로그 `Error: insufficient funds` | "수수료용 devnet SOL이 부족합니다" / "결제 토큰이 부족합니다" (가게 화면의 예치도 같은 규칙. `Custom(1)`만 보고 판단하지 않는다, [onchain_program §5.1](../architecture/onchain_program.md)) |
 | 그 밖 | 오류 이름과 로그 첫 줄 표시 |
 
-Solana Pay QR 경로에서 `REWARD_UNAVAILABLE`을 받은 지갑은 `message`만 보여줄 수 있다. 그때 관광객은 웹 QR 경로로 "보상 없이 결제"를 한다. `details.no_reward_url`에 `solana:` 링크(`https://<host>/api/pay/{id}?reward=0`을 URL 인코딩)도 함께 준다.
+Solana Pay QR 경로에서 `REWARD_UNAVAILABLE`을 받은 지갑은 `message`만 보여줄 수 있다. 그때 관광객은 웹 QR 경로로 "보상 없이 결제"를 한다. `details.no_reward_url`에 `solana:` 링크(`<PUBLIC_BASE_URL>/api/pay/{id}?reward=0`을 URL 인코딩)도 함께 준다.
 
-### 6.1 별도 검증 1을 실제로 보이는 두 방법
+### 6.1 별도 검증 1과 만료 거절을 실제로 보이는 방법
 
-- **자연스러운 경쟁 상황**: 관광객이 "결제"를 눌러 거래를 받은 뒤(사전 검사 통과) 지갑 승인 창이 떠 있는 동안 가게가 PC에서 `withdraw`로 금고를 줄인다 → 관광객 승인 → `6002`로 전체 실패 → "보상 없이 결제". blockhash 유효 시간(약 60초) 안에 해야 한다.
-- **시연 스위치**: `DEMO_SKIP_PRECHECK=true`로 두고 가게가 먼저 금고를 줄인 뒤 관광객이 결제한다 → 서버가 보상 거래를 그대로 만들고 → preflight에서 `6002`. 촬영은 이 방법이 안정적이다.
+별도 검증 1 (결제 중 예산 부족)
+- **시연 스위치 (촬영 권장)**: `DEMO_SKIP_PRECHECK=true`로 두고 가게가 먼저 금고를 줄인 뒤 관광객이 결제한다 → 서버가 보상 거래를 그대로 만들고 → preflight에서 `6002`.
+- **자연스러운 경쟁 상황**: 관광객이 "결제"를 눌러 거래를 받은 뒤(사전 검사 통과) 지갑 승인 창이 떠 있는 동안 가게가 PC에서 `withdraw`로 금고를 줄인다 → 관광객 승인 → `6002`로 전체 실패 → "보상 없이 결제". **blockhash 유효 시간(약 30초) 안에** 가게 인출이 확정되고 관광객이 승인해야 해서 빠듯하다. 리허설에서 안 되면 스위치를 쓴다.
+
+시연 3의 만료 거절 (3초 주문)
+- 서버가 막는 모습: `DEMO_SKIP_PRECHECK=false`에서 3초 뒤 결제 → `ORDER_EXPIRED` 410.
+- **프로그램이 막는 모습**: `DEMO_SKIP_PRECHECK=true`에서 결제 → preflight에서 `6001`. 프로그램은 서버 시계가 아니라 **체인 시각**(`Clock`)으로 비교한다. devnet 체인 시각과 벽시계의 차이는 재지 않았으므로, QR을 만든 뒤 **10초 이상 기다렸다가** 승인한다.
 
 권장 숫자는 [onchain_program §9.1](../architecture/onchain_program.md).
 
 ## 7. 오류 응답
 
-HTTP 상태 + `{"message": "<지갑에 보일 한국어 문장>", "code": "<코드>", "details": {...}}`. Solana Pay 규격의 오류 본문은 `message`이며 `code`·`details`는 우리 화면용 추가 필드다.
+HTTP 상태 + `{"message": "<지갑에 보일 한국어 문장>", "code": "<코드>", "details": {...}}`. 오류 본문 `{"message"}`는 Solana Pay 규격 **v1.1(알파)의 선택 항목**이다 (v1.0에는 오류 본문 정의가 없다). 규격이 추가 필드를 허용하라고 권고하므로 `code`·`details`를 붙인다. `message`는 80자 이내로 쓴다. **지갑이 이 문장을 실제로 보여 주는지는 확인 필요**다 (대부분의 지갑은 "요청 실패"만 알린다는 보고가 있다) — 그래서 거절 사유를 보여 줘야 하는 시연은 웹 결제 화면으로 한다.
 
 | 코드 | HTTP | `message` 예 |
 |---|---:|---|
 | `ORDER_NOT_FOUND` | 404 | 주문을 찾을 수 없습니다 |
 | `ORDER_ALREADY_PAID` | 409 | 이미 결제된 주문입니다 |
 | `ORDER_EXPIRED` | 410 | 주문이 만료되었습니다. 가게에서 새 주문을 만들어 주세요 |
+| `SELF_PAYMENT` | 409 | 가게 본인 지갑으로는 결제할 수 없습니다 |
 | `NO_TOKEN_ACCOUNT` | 409 | 결제 토큰 계정이 없습니다 |
 | `INSUFFICIENT_TOKEN` | 409 | 결제 토큰이 부족합니다 |
 | `INSUFFICIENT_SOL` | 409 | 수수료용 devnet SOL이 부족합니다 |
@@ -165,8 +206,19 @@ HTTP 상태 + `{"message": "<지갑에 보일 한국어 문장>", "code": "<코�
 | `INVALID_REQUEST` | 400 | 지갑 주소 형식이 올바르지 않습니다 |
 | `RPC_ERROR` | 502 | 네트워크 오류입니다. 잠시 후 다시 시도해 주세요 |
 
-## 8. 지갑 호환 점검 (3b가 가장 먼저 확인)
+## 8. 지갑 호환 점검 (3b가 가장 먼저, 실기기로 확인)
 
-1. Phantom을 **devnet(테스트넷 모드)** 으로 두고 Solana Pay QR 스캔 → GET → POST → 승인이 되는지 30분 안에 확인한다. 안 되면 웹 QR 경로로 바꾼다 (같은 POST, 같은 거래). 영상은 되는 경로로 찍는다.
-2. 부분 서명된 거래를 Phantom이 그대로 서명하는지 확인한다 (지갑이 거래를 고치면 공동 서명이 깨진다. 우선순위 수수료 명령을 지갑이 덧붙이지 않는지 본다).
-3. Phantom이 시뮬레이션 실패를 보여줄 때 프로그램 오류 이름이 보이도록 `#[error_code]`에 `#[msg("...")]`를 단다 (3a).
+문서와 규격은 2026-12-07에 확인했지만 **Phantom 실기기에서는 아무것도 돌려 보지 않았다.** 아래 순서로 확인하고 결과를 인수인계에 적는다. 영상은 되는 경로로 찍는다.
+
+| # | 확인할 것 | 알고 있는 것 (출처) | 안 되면 |
+|--:|---|---|---|
+| 1 | Phantom을 **테스트넷 모드**(설정 → 개발자 설정 → Testnet Mode, Solana Devnet)로 두고 Solana Pay QR을 ① 휴대폰 기본 카메라 ② Phantom 앱 스캐너로 각각 읽어 GET → POST → 승인 화면이 뜨는가 | 공식 안내는 2022년 글의 "링크 클릭 또는 카메라 앱 스캔"뿐이다. 2026년 제3자 보고는 엇갈린다 (스캐너가 "유효한 주소가 아님"으로 거절한 사례, GET·POST가 200인데 승인 화면이 안 뜬 사례) | 웹 결제 QR 경로로 찍는다 (같은 POST, 같은 거래) |
+| 2 | "Phantom 바로 열기" QR(`phantom_browse_url`)을 카메라로 읽으면 인앱 브라우저에서 웹 결제 화면이 열리고 지갑이 연결되는가 | Phantom 문서가 안내하는 용도다. `https://` 페이지에만 지갑이 주입된다 | 일반 주소 QR → 화면의 "Phantom에서 열기" 버튼 |
+| 3 | 서버가 미리 서명한(서명자 2명) 거래에 **"This dApp could be malicious" 경고**가 뜨는가 | Phantom 문서는 서명자가 여럿이면 이 경고가 뜰 수 있다고 하고, "Phantom이 먼저 서명하고 나머지 서명을 나중에"를 권한다. 우리 설계는 반대 순서다 (Solana Pay 경로에서는 구조상 피할 수 없다) | [Q-30](../decisions/open_questions.md)의 순서대로 대응한다 |
+| 4 | Phantom이 거래를 고치지 않는가 | 문서상 **이미 서명이 있는 거래에는 우선순위 수수료를 붙이지 않는다.** Lighthouse 단언 명령을 덧붙일 수 있다는 문서가 있고, 서명된 거래의 예외는 문서에 없다 | 서명 뒤 메시지 바이트의 SHA-256이 `order_attestations.message_sha256`과 같은지 본다. 다르면 공동 서명이 깨져 거래가 거절된다 → Q-30 |
+| 5 | Wallet Adapter로 `signTransaction`이 되는가 | Phantom 문서가 서로 다르다 (한 곳은 "wallet standard 구현에는 없다", 다른 곳은 `signTransaction` + 자체 RPC 전송을 권장) | `window.phantom.solana.signTransaction` |
+| 6 | 거래를 받은 뒤 약 30초 안에 승인되는가 (QR 스캔 → 승인까지 걸리는 시간) | blockhash 150블록 ≈ 30초 (devnet 실측 약 36초). 미리 서명한 거래는 지갑이 blockhash를 갱신하지 못한다 | 다시 스캔 / 화면이 자동으로 새 거래를 받는다 |
+| 7 | 시뮬레이션 실패 때 프로그램 오류 이름이 보이는가 | 3a가 `#[error_code]`에 `#[msg("...")]`를 단다 | 웹 결제 화면이 오류를 번역해 보여 준다 (§6) |
+
+- 규격은 CORS를 요구하지 않는다. 공식 예제 서버는 `Access-Control-Allow-Origin: *`를 붙인다 → `/api/pay/*`에 붙여 둔다 (브라우저 기반 지갑 대비, 선택).
+- 휴대폰 지갑 없이 찍어야 하는 최후의 경우는 [reads §6](reads.md)의 "데모 지갑 서명 보조"다.

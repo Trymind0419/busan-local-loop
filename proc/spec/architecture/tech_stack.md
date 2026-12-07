@@ -24,8 +24,9 @@
 - 윈도우 + WSL2(Ubuntu `Ubuntu`, Ubuntu 26.04) + Anchor CLI. 첫날 개념 익히기는 솔라나 플레이그라운드(브라우저)에서 한다.
 - **프로젝트 전체(하네스 문서 + 코드)를 WSL 안 폴더에 두고 GitHub 저장소로 관리한다** (2026-12-05 구글 드라이브에서 이전). Rust `target/`과 `node_modules`의 파일 수만 개가 드라이브에 동기화되며 느려지거나 충돌하는 것을 막는다.
   - WSL에서는 구글 드라이브(G:)가 보이지 않는다. 드라이브의 자료를 가져올 때는 Windows에서 `\\wsl.localhost\Ubuntu\home\<user>\...`로 복사한다.
-- 런타임: Python 3.14 (시스템 `/usr/bin/python3.14`) + uv, Node.js 22. 프롬프트 기록 훅은 `uv run --python 3.14`로 실행되며 리눅스에서 그대로 동작한다 (2026-12-05 확인).
-- devnet SOL은 공식 faucet으로 미리 확보한다. 8시간에 2회로 제한되고, GitHub 로그인 시 한도가 오른다 ([구축방안 §5](../../research/20261201_솔라나기술_강조활용_구축방안.md)). 수수료 대납이 후속이므로 **관광객 시연 지갑(2개)에도 devnet SOL을 미리 넣어 둔다.**
+- 런타임: Python 3.14 (시스템 `/usr/bin/python3.14`) + uv, Node.js v24.10.0 (nvm, 2026-12-07 실측). 프롬프트 기록 훅은 `uv run --python 3.14`로 실행되며 리눅스에서 그대로 동작한다 (2026-12-05 확인).
+- 도구의 실측 버전(Anchor CLI 1.1.2, Solana CLI 3.1.10, Surfpool 1.9.0, Node v24.10.0, bun 1.4.5 — 2026-12-07)과 빌드·테스트·배포 명령은 [onchain_program §0.1·§11](onchain_program.md)이 기준이다.
+- devnet SOL은 공식 faucet으로 미리 확보한다. 운영자(`platform`) 지갑은 프로그램 배포 때문에 2.5 SOL 이상이 필요하다 ([open_questions Q-31](../decisions/open_questions.md)). 8시간에 2회로 제한되고, GitHub 로그인 시 한도가 오른다 ([구축방안 §5](../../research/20261201_솔라나기술_강조활용_구축방안.md)). 수수료 대납이 후속이므로 **관광객 시연 지갑(2개)에도 devnet SOL을 미리 넣어 둔다.**
 
 ## 3. 실행·배포 정책
 

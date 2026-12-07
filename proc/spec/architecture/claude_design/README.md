@@ -6,7 +6,7 @@ Claude Design(claude.ai 아티팩트의 디자인 캔버스)에서 그린 보드
 
 | 폴더 | 기준 | 보드 | 상태 |
 |---|---|---|---|
-| [`1_prd_simple/`](1_prd_simple/board_text.md) | 해커톤 PRD (2026-12-07, [ADR-011](../../decisions/ADR-011_PRD기준_데모범위_재정의.md)) | 결제 흐름 · 구조 · 시연 순서 | **현재 기준** |
+| [`1_prd_simple/`](1_prd_simple/board_text.md) | 해커톤 PRD (2026-12-07, [ADR-011](../../decisions/ADR-011_PRD기준_데모범위_재정의.md)) | 결제 흐름 · 구조 · 시연 순서 | **모양·흐름만 참고.** 숫자는 ADR-012 이전(건당 상한 3,000·재방문 0원·회수 97,000)이라 쓰지 않는다. 최신 도면은 [diagrams.md](../diagrams.md) |
 | [`2_full_pre_prd/`](2_full_pre_prd/board_text.md) | PRD 이전 기획 (2026-12-02) | 아이디어 플로우 · 결제 1건 돈의 흐름 · 결제 순서 · 아키텍처 · 데모 10장면 · 확장 경로 | **참고용, 낡음** |
 
 ### `2_full_pre_prd`에서 PRD와 다른 곳
