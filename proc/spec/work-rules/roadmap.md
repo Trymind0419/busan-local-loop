@@ -12,11 +12,11 @@
 
 ## Phase 1 — 구현 초안 및 상세 설계 (`antigravity/draft` → `claude/design`)
 - [x] 1단계 구현 초안 (`proc/plan/2026-12-07_구현초안.md`) 작성
-- [ ] 2단계 상세 설계 (`onchain_program.md`, `proc/spec/api/`, `diagrams.md`) 작성
+- [x] 2단계 상세 설계 (`onchain_program.md`, `proc/spec/api/`, `diagrams.md`) 작성 (`claude/design`, ADR-013·014)
 
 ## Phase 2 — 토큰과 온체인 프로그램 (`claude/program` + `codex/review-program`)
 - [ ] devnet/로컬용 원화 1:1 결제 토큰 발행 스크립트 (Token-2022, 소수점 0)
-- [ ] `ad_vault` 프로그램 구현: `init_config`, `deposit`, `pay`(`expect_reward` 포함), `withdraw`(가게 본인 서명만)
+- [ ] `ad_vault` 프로그램 구현 (명령 5개, ADR-013): `init_config`, `register_creator`, `deposit`, `pay`(`expect_reward` 포함), `withdraw`(가게 본인 서명만)
 - [ ] Surfpool 통합 테스트: 시연 1~5 숫자(`100,000 → 97,000 → 96,500 → 0`, `1,400 / 700 / 1,400`), `12,345` 내림, 고액 상한 없음, 재결제·만료·불일치 거절, 예산 부족 실패·무보상 재승인, 플랫폼 인출 거절
 - [ ] devnet 배포 및 Codex 독립 교차 검수 (`/cross-review`)
 
