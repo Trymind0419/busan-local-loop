@@ -10,12 +10,13 @@
 | 웹 (화면 + API) | Next.js + TypeScript | ADR-008 |
 | 온체인 프로그램 | Anchor 1.x (Rust). 광고비 금고 프로그램 1개 | ADR-007, ADR-008 |
 | 결제 토큰 | 토큰 확장(Token-2022), 소수점 0. 토큰 주소는 설정값 | ADR-008 |
-| QR 결제 | Solana Pay transaction request | ADR-008 |
-| 네트워크 수수료 | 플랫폼 부담 (서버가 수수료 납부자로 먼저 서명) | ADR-009 |
-| 관광객 지갑 | Phantom (devnet 테스트넷 모드). 예비: 같은 PC의 시연용 고객 화면 | ADR-009 |
-| 서버 장부 DB | SQLite (코드 저장소의 `data/`) | ADR-008 |
-| 네트워크 | devnet | ADR-008 |
-| 기념 NFT (Should) | Metaplex Core `[잠정]`. 발급 시점(Q-06)과 함께 확정 | 구축방안 §3.5 |
+| QR 결제 | Solana Pay transaction request. 지갑이 열지 못하면 일반 주문 QR → 고객 웹 화면 → 연결한 지갑에서 승인 | ADR-008, PRD §5 |
+| 네트워크 수수료 | 수수료 대납은 후속. 데모는 관광객 지갑이 devnet SOL로 낸다 | [ADR-011](../decisions/ADR-011_PRD기준_데모범위_재정의.md) |
+| 관광객 지갑 | Phantom (devnet 테스트넷 모드) | ADR-009 |
+| 서버 장부 DB | SQLite (코드 저장소의 `data/`). 코스·화면 데이터와 조회용 기록. 결제 결과는 온체인 거래가 기준 | ADR-008, PRD §5 |
+| 로컬 테스트 | Surfpool에서 정상·실패 조건 재현 | PRD §5 |
+| 네트워크 | devnet (처음부터 끝까지 시연, 거래 링크 수집) | ADR-008 |
+| 기념 NFT | 후속 범위. 붙일 때 Metaplex Core 검토 | ADR-011 |
 | 제작자 원화 지급 | 은행 또는 정산 파트너 API (해커톤 범위 밖) | md §4 |
 
 ## 2. 개발 환경
@@ -24,7 +25,7 @@
 - **프로젝트 전체(하네스 문서 + 코드)를 WSL 안 폴더에 두고 GitHub 저장소로 관리한다** (2026-12-05 구글 드라이브에서 이전). Rust `target/`과 `node_modules`의 파일 수만 개가 드라이브에 동기화되며 느려지거나 충돌하는 것을 막는다.
   - WSL에서는 구글 드라이브(G:)가 보이지 않는다. 드라이브의 자료를 가져올 때는 Windows에서 `\\wsl.localhost\Ubuntu\home\<user>\...`로 복사한다.
 - 런타임: Python 3.14 (시스템 `/usr/bin/python3.14`) + uv, Node.js 22. 프롬프트 기록 훅은 `uv run --python 3.14`로 실행되며 리눅스에서 그대로 동작한다 (2026-12-05 확인).
-- devnet SOL은 공식 faucet으로 미리 확보한다. 8시간에 2회로 제한되고, GitHub 로그인 시 한도가 오른다 ([구축방안 §5](../../research/20261201_솔라나기술_강조활용_구축방안.md)).
+- devnet SOL은 공식 faucet으로 미리 확보한다. 8시간에 2회로 제한되고, GitHub 로그인 시 한도가 오른다 ([구축방안 §5](../../research/20261201_솔라나기술_강조활용_구축방안.md)). 수수료 대납이 후속이므로 **관광객 시연 지갑(2개)에도 devnet SOL을 미리 넣어 둔다.**
 
 ## 3. 실행·배포 정책
 
