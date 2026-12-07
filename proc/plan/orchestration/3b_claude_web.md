@@ -7,14 +7,14 @@ devnet에 배포된 금고 프로그램을 쓰는 Next.js 웹을 만들어, 시�
 1. `CLAUDE.md`, `proc/state/CURRENT_STATE.md`, 3a단계 인수인계 파일 (프로그램 주소, 토큰 주소)
 2. `proc/spec/api/`, `proc/spec/architecture/diagrams.md`
 3. `proc/spec/FSD/features.md` §1 Must·§4, `proc/spec/user-flow/scenarios.md` §3
-4. 화면에 보일 문구·숫자: `proc/spec/architecture/claude_design/1_prd_simple/board_text.md` (Main·Demo 보드)
+4. 화면에 보일 문구·숫자: `proc/spec/FSD/seed_data.md` §4·§5 (ADR-012 반영 숫자가 최상위 기준이며, `1_prd_simple/board_text.md`는 레이아웃·흐름 참고용)
 
 ## 만들 것 (이 순서로)
-1. 가게: 주문 화면(금액 입력 → 주문 QR), 금고 예치·인출, 시연용 정산 내역
-2. 관광객: 결제 화면(가게·금액·예상 보상, "보상 없음" 안내), 거래 결과 조회 뒤 성공 표시
-3. Solana Pay transaction request API, 코스 확인·서명
-4. 코스 목록·추천(금고 잔액 3,000 기준), 제작자 예정 수익
-5. 시드 데이터(광안리 코스 1개, 가상 가게 2곳) 등록 스크립트
+1. 가게: 주문 화면(금액 입력 → 300초/3초 주문 QR), 금고 예치·인출(플랫폼 키 거절 테스트 포함), 스플릿 정산 영수증 및 성과 내역(신규/재방문 온체인 통계)
+2. 관광객: 결제 화면(가게·금액·예상 보상, "보상 없음" 재승인 안내), 거래 결과 조회 뒤 성공 및 스플릿 영수증 표시
+3. Solana Pay transaction request API (및 웹 URL QR 폴백), 코스 확인·공동 서명
+4. 코스 목록·추천(금고 잔액 추천 최소 기준 3,000 필터), 제작자 예정 수익
+5. 시드 데이터(`광안리 로컬 오션뷰 코스`, `광안리 파도 카페`, `광안리 등대 소품샵`) 등록 스크립트
 - Phantom이 Solana Pay QR을 못 열면: 일반 QR → 고객 웹 화면 → 연결한 지갑에서 승인 (PRD §5)
 
 ## 지킬 것

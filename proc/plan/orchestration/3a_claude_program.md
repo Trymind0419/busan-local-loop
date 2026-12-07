@@ -6,14 +6,14 @@
 ## 먼저 읽을 것
 1. `CLAUDE.md`, `proc/state/CURRENT_STATE.md`, `proc/spec/work-rules/agent_workflow.md` §2.3
 2. `proc/spec/architecture/onchain_program.md`, `proc/spec/architecture/diagrams.md`, 2단계 인수인계 파일
-3. `proc/spec/FSD/seed_data.md` §4·§5·§6 (기대 숫자)
+3. `proc/spec/FSD/seed_data.md` §4·§5·§6 (기대 숫자 — ADR-012 반영: 재방문 코스 결제 5,000에도 광고비 500 배분, 금고 96,500, 건당 상한 없음)
 
 ## 만들 것 (이 순서로, 하나가 돌면 커밋)
 1. 결제 토큰(Token-2022, 소수점 0) 발행 스크립트
 2. `deposit` → `pay`(가게 입금·금고 차감·40/20/40 배분·방문 기록·주문 완료를 한 명령으로) → `withdraw`(가게 서명만, 플랫폼 키 거절)
 3. 같은 주문 ID 재결제 거절, 주문 만료·금액·가게 불일치 거절
 4. 예산 부족 시 보상 거래 실패, 보상 없는 결제
-5. 테스트: seed_data §4 시연 1~5의 숫자와 §6 별도 검증, 12,345 → 1,234 → 493/246/495 계산
+5. 테스트: seed_data §4 시연 1~5의 숫자(100,000 → 97,000 → 96,500 → 0, 누적 1,400/700/1,400)와 §6 별도 검증, 12,345 → 1,234 → 493/246/495 및 50,000 → 5,000(상한 없음) 계산
 6. devnet 배포, 프로그램 주소와 토큰 주소 기록
 
 ## 지킬 것

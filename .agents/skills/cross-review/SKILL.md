@@ -16,7 +16,7 @@ argument-hint: "[검수할 브랜치, 예: claude/program]"
 ## 검수 순서
 1. 작성자의 인수인계 파일, `proc/state/CURRENT_STATE.md`, 바뀐 파일 목록, 브랜치가 건드린 ADR(`proc/spec/decisions/`)을 읽고 의도를 파악한다.
 2. 다음 네 기준으로 본다.
-   - **명세 일치**: [PRD](../../../proc/spec/prd_hackathon.md), [settlement_rules](../../../proc/spec/rules/settlement_rules.md) §3·§4, [seed_data §4·§6](../../../proc/spec/FSD/seed_data.md)의 숫자와 규칙. 광고비 = min(floor(결제액 × 10%), 3,000), 제작자·포인트 몫 내림, 잔여분 플랫폼 (12,345 → 1,234 → 493 / 246 / 495). 보상 조건 세 가지. 요구하지 않은 기능이 들어갔는지도 본다.
+   - **명세 일치**: [PRD](../../../proc/spec/prd_hackathon.md), [ADR-012](../../../proc/spec/decisions/ADR-012_재방문보상허용_건당상한삭제_데모세부규칙확정.md), [settlement_rules](../../../proc/spec/rules/settlement_rules.md) §3·§4, [seed_data §4·§6](../../../proc/spec/FSD/seed_data.md)의 숫자와 규칙. 광고비 = `floor(결제액 × 10%)`(건당 상한 없음), 첫 방문·재방문 코스 결제 모두 동일 배분(코스 밖·무보상 재승인만 0원), 제작자·포인트 몫 내림, 잔여분 플랫폼 (12,345 → 1,234 → 493 / 246 / 495, 시연 1~5 금고 100,000 → 97,000 → 96,500 → 0). 요구하지 않은 기능이 들어갔는지도 본다.
    - **온체인 보안**: 서명자 검사, PDA 시드·bump, 계정 소유자·mint·토큰 프로그램(Token-2022) 검사, 금액 오버플로(checked 연산), `withdraw`는 가게 서명만(플랫폼 키 거절), 같은 주문 ID 재결제 거절, 주문 만료·금액·가게·받는 토큰 계정 검증.
    - **한 거래 원자성**: 가게 입금·금고 차감·배분·방문 기록·주문 완료가 한 명령 안에서 처리되는지. 중간에 실패하면 아무것도 바뀌지 않는지. 예산 부족이면 보상 거래가 통째로 실패하는지.
    - **실행·테스트**: 테스트(Surfpool 또는 `anchor test`)를 직접 돌려 통과하는지. 시연 1~6의 기대 숫자를 테스트가 확인하는지. 웹은 화면이 거래 결과를 조회한 뒤에 성공을 표시하는지.
