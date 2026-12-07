@@ -3,7 +3,7 @@
 2026-12-07 유저 결정: 구현부터는 Orca에서 **Antigravity(초안) → Claude(설계) → Claude(개발) → Codex(검수)** 순서로 진행한다.
 
 - 에이전트끼리 대화 기억을 공유하지 않는다. **앞 단계의 결과는 파일과 git 브랜치로만 넘긴다.** 다음 에이전트는 그 파일을 먼저 읽는다.
-- Orca는 "A가 끝나면 B를 시작"하는 자동 연결이 없다 ([Orca 문서](https://orca.dev/docs/model/worktrees)). 단계를 넘기는 것은 오너(또는 통합 담당)가 한다.
+- 단계를 넘기는 방법은 두 가지다. **기본은 수동**: 오너(또는 통합 담당)가 단계마다 작업대를 만들고 지시한다. **선택: Orca 오케스트레이션(실험 기능)**: 지휘 에이전트가 단계별 작업 에이전트를 띄우고 보고를 받는다 (§4). 어느 쪽이든 결과는 같은 파일로 넘긴다.
 - 공통 규칙(작업대, 현황판, 인수인계, 병합)은 [AGENTS.md](../../../AGENTS.md)의 "멀티 에이전트 협업" 절을 따른다.
 - 모든 단계의 기준: [해커톤 가이드라인](../hackathon_guideline.md), [PRD](../prd_hackathon.md) ([ADR-011](../decisions/ADR-011_PRD기준_데모범위_재정의.md)). 마감은 예선 제출 **2026-12-09**.
 
@@ -58,3 +58,57 @@
 | 12/9 오전 | devnet 시연 리허설, 영상 촬영, 거래 링크 수집, `/hackathon-check`, 제출 |
 
 시간이 모자라면 시연 6과 별도 검증부터 발표의 로드맵으로 보낸다 (가이드라인 §5 원칙 6).
+
+## 4. 오케스트레이션 (선택, Orca 실험 기능)
+
+근거: Orca 앱의 오케스트레이션 안내서(`orca skills get orchestration --full`, Orca 1.4.294에서 2026-12-07 확인)와 [Orca 문서](https://orca.dev/docs/cli/orchestration). Orca는 "A가 끝나면 B"를 자동으로 잇지 않는다. 대신 **지휘 에이전트**가 단계마다 작업 에이전트(worker)를 띄우고, 작업 에이전트가 `worker_done`으로 보고하면 Orca가 지휘자를 깨운다.
+
+### 4.1 전제
+- Orca Settings → Experimental에서 orchestration을 켠다. (문서에 "패널과 스위치가 일시적으로 안 보일 수 있다"는 안내가 있다. 안 보이면 수동 방식으로 간다.)
+- 오케스트레이션 명령은 **Orca 안의 터미널(또는 Orca 채팅)에서만** 된다. 밖에서 부르면 `no_active_sender_terminal` 오류가 난다.
+- 처음 한 번 확인: `orca agent installed --json` (쓸 수 있는 에이전트 ID, 예: `claude`, `codex`, `antigravity`), `orca project setups --environment local --json` (이 저장소가 `ready`인지). 프로젝트가 WSL에 있으므로 이 확인이 실패하면 수동 방식으로 간다.
+- 작업 에이전트의 권한 확인 창은 **사람만 허용할 수 있다.** 지휘자가 대신 허용하지 않는다.
+
+### 4.2 역할
+| 역할 | 누가 | 하는 일 | 하지 않는 일 |
+|---|---|---|---|
+| 지휘자 | 메인 폴더(`main`)의 Claude. 통합 담당을 겸한다 | Run 만들기, 단계별 작업 에이전트 시작, 보고 읽고 오너에게 요약, 오너 허락 뒤 `main` 병합, `CURRENT_STATE.md` 갱신, 다음 단계 시작 | 코드 작성, 작업 에이전트 대신 고치기, 권한 창 허용, 조회 반복(polling) |
+| 작업 에이전트 | 단계별 Antigravity · Claude · Codex | 자기 작업대에서 일하고, 자기 브랜치에 커밋, 인수인계 파일 작성, `worker_done` 보고 | `main` 커밋, 다른 작업대 수정 |
+
+### 4.3 지휘자의 순서
+작업 지시서(spec)는 [`proc/plan/orchestration/`](../../plan/orchestration/)에 단계별로 미리 써 두었다. 지휘자는 이 파일을 `--spec-file`로 넘긴다 (여러 줄 글을 명령에 직접 쓰지 않는다).
+
+```text
+# 1) Run 만들기 (한 번)
+orca orchestration run-create --environment local --objective "부산 해커톤 데모: 초안 → 설계 → 개발 → 검수"
+
+# 2) 단계 시작 (예: 1단계). 작업대는 새로 만든다 (orca.yaml의 setup 실행)
+orca orchestration worker-start --environment local --spec-file proc/plan/orchestration/1_antigravity_draft.md --worktree new-child --name antigravity-draft --agent antigravity --setup run
+
+# 3) 시작한 뒤에는 차례를 끝낸다. Orca가 보고 때 지휘자를 깨운다.
+```
+
+깨어났을 때:
+1. 보고(`worker_done`)의 요약과 인수인계 파일을 읽는다. 파일은 작업 에이전트의 브랜치에 있다: `git show <브랜치>:proc/state/handoffs/<파일>`.
+2. 오너에게 결과를 짧게 알리고 **`main`에 합쳐도 되는지 묻는다.** 허락받으면 합치고 `CURRENT_STATE.md`를 고친다.
+3. 다음 단계 지시서로 새 작업 에이전트를 시작한다. 단계 사이에 작업 의존(`--deps`)을 걸지 않는다. 앞 단계 결과가 좋을 때만 다음 단계로 가야 하므로, 지휘자가 보고를 읽고 직접 시작한다 (안내서 권장).
+4. 검수 결과가 REJECT면 고칠 내용을 **원래 작성자에게** 보낸다: `orca orchestration send --to dispatch:<작성자 dispatch_id> --subject "검수 수정" --body-file <파일>`. 끝난 작업 에이전트도 이 메시지로 다시 열린다.
+
+| 단계 | 지시서 | `--agent` | `--name` |
+|---|---|---|---|
+| 1 초안 | `1_antigravity_draft.md` | `antigravity` | `antigravity-draft` |
+| 2 설계 | `2_claude_design.md` | `claude` | `claude-design` |
+| 3a 프로그램 | `3a_claude_program.md` | `claude` | `claude-program` |
+| 3b 웹 | `3b_claude_web.md` | `claude` | `claude-web` |
+| 4 검수 | `4_codex_review.md` (대상 브랜치를 본문에 적어 보낸다) | `codex` | `codex-review-<대상>` |
+
+- 3a가 끝나 `main`에 합쳐지면 **3b와 4(프로그램 검수)를 동시에** 시작할 수 있다. 서로 다른 파일을 고치기 때문이다. 동시에 시작할 때는 안내서의 "parallel-start" 방식(한 셸 명령에서 함께 시작)을 따른다.
+- 작업 에이전트의 브랜치 이름은 Orca가 정한다. 작업 에이전트는 실제 브랜치 이름을 인수인계 파일에 적는다.
+
+### 4.4 하지 않는 것 (안내서의 금지 사항)
+- 보고를 기다리며 `check`를 반복하거나 감시 스크립트를 돌리지 않는다. Orca가 깨운다.
+- 작업 에이전트의 터미널에 직접 입력하거나 화면을 읽어 상태를 판단하지 않는다. 지시는 `send`, 출력 확인은 `worker-read --dispatch <id>`.
+- `worker-start`가 실패하면 같은 명령을 다시 돌리지 않는다. 출력된 안내(`failedStage`, `next`)만 따르고, 모르면 오너에게 알린다.
+- 응답이 없다는 것만으로 작업 에이전트가 끝났다고 판단하지 않는다 (`worker-show`로 확인). `orchestration reset`은 오너가 요청할 때만.
+- 오케스트레이션이 어느 단계에서든 막히면 **그 단계부터 수동 방식으로 바꾼다.** 결과 파일과 브랜치 규칙이 같으므로 이어서 할 수 있다.
+

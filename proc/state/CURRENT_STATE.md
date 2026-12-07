@@ -5,6 +5,7 @@
 - 갱신: 2026-12-07 (Claude, 메인 폴더)
 - 예선 제출: **2026-12-09** (D-2)
 - 흐름: [agent_workflow.md](../spec/work-rules/agent_workflow.md) — Antigravity(초안) → Claude(설계) → Claude(개발) → Codex(검수)
+- 넘기는 방식: 수동(기본) 또는 Orca 오케스트레이션(선택, §4). 단계별 지시서: [`proc/plan/orchestration/`](../plan/orchestration/)
 
 ## 지금 단계
 **0단계 (개발 환경)** → 다음은 1단계 Antigravity 구현 초안

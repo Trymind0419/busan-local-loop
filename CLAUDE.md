@@ -62,6 +62,8 @@ project/
 - 끝낼 때 `/session-handoff`로 `proc/state/handoffs/YYYY-MM-DD_claude_<task>.md`를 새로 만든다. 작업 브랜치에서 `CURRENT_STATE.md`는 고치지 않는다.
 - 자기가 쓴 코드는 스스로 `/cross-review`하지 않는다. Codex에게 검수를 넘긴다.
 - `main` 병합은 통합 담당만, 오너가 허락한 뒤에만 한다.
+- 오케스트레이션의 **지휘자**(메인 폴더의 Claude)라면 `agent_workflow.md` §4를 따른다: 단계 지시서는 `proc/plan/orchestration/`, 작업 에이전트를 시작한 뒤 차례를 끝내고, 보고를 받으면 오너에게 병합 허락을 묻는다. 코드를 직접 쓰거나 권한 창을 대신 허용하지 않는다.
+- **작업 에이전트**로 시작됐다면(Task·Dispatch ID가 있는 지시) 지시서의 "끝낼 때"를 따른다.
 
 
 ## Agent Skills
