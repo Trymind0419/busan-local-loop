@@ -91,6 +91,8 @@ target/
 .anchor/
 test-ledger/
 .surfpool/
+# 로컬(Surfpool) 배치 파일 — devnet.json만 커밋한다 (onchain_program §10.2)
+src/shared/deployments/localnet.json
 # devnet 키 파일 (작업대 준비 때 메인 폴더에서 복사된다)
 .keys/
 *-keypair.json

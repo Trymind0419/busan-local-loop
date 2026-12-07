@@ -1,0 +1,28 @@
+{
+  "name": "ad-vault-workspace",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "ad_vault 프로그램의 공용 코드·시드 스크립트·테스트 (3a). 웹(3b)은 src/web에서 workspaces로 추가한다.",
+  "scripts": {
+    "localnet:up": "bash scripts/localnet.sh up",
+    "localnet:down": "bash scripts/localnet.sh down",
+    "program:build": "bash scripts/program.sh build",
+    "program:deploy": "bash scripts/program.sh deploy",
+    "seed:token": "bash scripts/ts.sh scripts/1_create_token2022.ts",
+    "seed:onchain": "bash scripts/ts.sh scripts/2_init_onchain_seed.ts",
+    "demo:reset": "bash scripts/ts.sh scripts/3_reset_demo.ts",
+    "test:unit": "cargo test --manifest-path anchor/Cargo.toml --lib && bash scripts/ts.sh --test tests/unit/*.test.ts",
+    "test:scenario": "bash scripts/ts.sh --test --test-concurrency=1 tests/scenario/*.test.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@anchor-lang/core": "1.1.2",
+    "@solana/web3.js": "1.98.4"
+  },
+  "devDependencies": {
+    "@types/node": "24.0.0",
+    "tsx": "4.20.3",
+    "typescript": "5.9.3"
+  }
+}
