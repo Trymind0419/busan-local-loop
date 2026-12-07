@@ -69,6 +69,7 @@
 - 오케스트레이션 명령은 **Orca 안의 터미널(또는 Orca 채팅)에서만** 된다. 밖에서 부르면 `no_active_sender_terminal` 오류가 난다.
 - 처음 한 번 확인: `orca agent installed --json` (쓸 수 있는 에이전트 ID, 예: `claude`, `codex`, `antigravity`), `orca project setups --environment local --json` (이 저장소가 `ready`인지). 프로젝트가 WSL에 있으므로 이 확인이 실패하면 수동 방식으로 간다.
 - 작업 에이전트의 권한 확인 창은 **사람만 허용할 수 있다.** 지휘자가 대신 허용하지 않는다.
+- 오너 결정(2026-12-08): Claude 작업 에이전트는 권한 창 없이 진행한다. `.claude/settings.json`의 `permissions`가 모든 도구를 허용하고, 위험한 명령만 막는다(`sudo`, 홈·루트 `rm -rf`, `git push`·`reset --hard`·`clean`, mainnet 지정 `solana`). 이미 떠 있는 작업대에는 지휘자가 같은 설정을 `.claude/settings.local.json`(git 제외)으로 넣는다. 그래도 뜨는 창(셸의 별도 보안 경고)은 오너가 허용한다
 
 ### 4.2 역할
 | 역할 | 누가 | 하는 일 | 하지 않는 일 |
