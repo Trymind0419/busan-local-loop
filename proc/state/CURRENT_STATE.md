@@ -2,15 +2,21 @@
 
 > 통합 담당만 고친다 (메인 폴더, 병합 뒤). 작업 브랜치의 에이전트는 이 파일을 고치지 말고 `proc/state/handoffs/`에 새 파일을 만든다 (AGENTS.md "멀티 에이전트 협업" 절).
 
-- 갱신: 2026-12-08 (Claude 지휘자, 오너 승인으로 `claude/design` 병합 뒤)
+- 갱신: 2026-12-08 (Claude 지휘자, 오너 승인으로 3a `Trymind0419/claude-program` 병합 뒤)
 - 예선 제출: **2026-12-09** (D-1)
 - 흐름: [agent_workflow.md](../spec/work-rules/agent_workflow.md) — Antigravity(초안) → Claude(설계) → Claude(개발) → Codex(검수)
 - 넘기는 방식: 수동(기본) 또는 Orca 오케스트레이션(선택, §4). 단계별 지시서: [`proc/plan/orchestration/`](../plan/orchestration/)
 
 ## 지금 단계
-**0~2단계 완료** → 다음은 **3a단계 Claude 프로그램 개발 (`claude/program`)**
+**0~3a단계 완료 (devnet 배포·시드 포함)** → 다음은 **4a Codex 프로그램 검수 + 3b Claude 웹 화면 (병렬)**
 
 ## 완료
+- **3a단계 광고비 금고 프로그램** (브랜치 `Trymind0419/claude-program` — Orca가 정한 이름, 커밋 `4a81e0c`~`464aef9`, 2026-12-08 `main` 병합 `68654e1`):
+  - 프로그램 `src/anchor/` (명령 5개·오류 6000~6009), 공용 코드 `src/shared/` (IDL·PDA·정산·거래 조립·Token-2022 도구), 스크립트 `src/scripts/` (`seed:token`·`seed:onchain`·`demo:reset`), 테스트 `src/tests/`
+  - 테스트: Rust 7 · TS 단위 26 · Surfpool 시나리오 20 모두 통과 (시나리오는 새 Surfpool에서만)
+  - **devnet**: 프로그램 `AM1eBKjrPemS5bfFmHWBaRe7NrUxZVbAQn4rfJSW4YzA` (업그레이드 권한 `platform`), 결제 토큰 `6bLEWhifWMSi8ahAJiwrD1vwmCUVsGbJM8o5HqRFWjZp`, Config `CUuemSiQRWdZbuG73h6q3Tuqy1qvV8VxySSgHSDBmwcB`. 시드 완료(가게 A 100,000 · 관광객1 40,000 · 관광객2 20,000 · 가게 B 금고 50,000). 주소 전체: `src/shared/deployments/devnet.json`, Explorer 링크: 인수인계
+  - 인수인계: [2026-12-08_claude_program.md](handoffs/2026-12-08_claude_program.md)
+  - 지휘자가 작업대 `.keys/`의 `ad_vault-keypair.json`·`payment_mint.json`을 메인 `.keys/`로 복사함
 - **2단계 설계 도면** (브랜치 `claude/design`, 커밋 `13a7c10`·`7399f7c`·`0aa9d17`, 2026-12-08 `main` 병합):
   - 온체인: [onchain_program.md](../spec/architecture/onchain_program.md) — PDA 6종 + 토큰 계정 3종, 명령 **5개**(`init_config`·`register_creator`·`deposit`·`pay`·`withdraw`), 오류 `6000~6009`, 시드·리셋 스크립트 3개, `.env`·`src/shared/` 규격, 빌드·테스트·배포 절차 (Anchor 1.1.2 컴파일·LiteSVM 실행으로 실측 보정)
   - API: [`proc/spec/api/`](../spec/api/README.md) — 주문(`orders`), Solana Pay transaction request·웹 QR 폴백(`solana_pay`), 조회(`reads`), SQLite DDL(`sqlite_schema`)
@@ -50,11 +56,12 @@
 - ~~devnet SOL 충전~~ **해결 (2026-12-08)**: 오너가 [공식 Faucet](https://faucet.solana.com)으로 `platform` 지갑 충전, devnet 잔액 **5 SOL** 확인 ([Q-31](../spec/decisions/open_questions.md), 권장 2.5 SOL 이상). 나머지 지갑은 `seed:token`이 보충한다. CLI `solana airdrop`은 공용 RPC 한도에 걸린다
 - ~~ADR-013·014 오너 검토~~ **승인 (2026-12-08)**
 - **Phantom 실기기 확인 전**: 서버가 미리 서명한 거래의 경고·변경 여부에 따라 촬영 경로가 갈린다 ([Q-30](../spec/decisions/open_questions.md), 3b 첫 작업)
-- 코드 없음 (`src/` 비어 있음 — 3a부터 작성)
+- **devnet 빌드는 SBPF v3만**: devnet은 v0·v1 `.so`를 거절한다. 기본 Solana 3.1.10 도구로는 v3를 못 만들어 Solana 4.4.2 도구로 빌드·배포한다 (`SBF_ARCH=v3 SBF_BIN_DIR=<solana 4.x>/bin`). 빠뜨리면 로컬에서만 되는 v0가 나온다. 4.x `cargo-build-sbf`가 공용 `~/.rustup`의 `solana` 도구체인 링크를 v1.57로 바꿨다 (다른 작업대에도 영향)
+- **devnet RPC**: 공용 `api.devnet.solana.com`은 이 PC를 `429`로 막는다. 오너가 준 Helius devnet 주소를 메인·작업대 `.env`의 `DEVNET_RPC_URL`에 넣었다 (git 제외, 작업대 준비 때 복사됨). 키는 출력·커밋·브라우저 번들에 넣지 않는다. 해커톤 뒤 키 재발급 권장 (세션 기록에 노출됨)
+- 3a 못 한 것: v3 빌드 CU 재측정, 오류 `3010`·`3012`·`4100`·`2006`·`2003` 직접 확인
 
 ## 다음 할 일
-1. **3a단계 (프로그램)**: Claude가 `claude/program` 작업대에서 [onchain_program.md](../spec/architecture/onchain_program.md)대로 Anchor `ad_vault` 구현·Surfpool 시나리오 테스트·devnet 배포 ([3a_claude_program.md](../plan/orchestration/3a_claude_program.md)). 끝나면 지휘자가 작업대 `.keys/`의 `ad_vault-keypair.json`·`payment_mint.json`을 메인 폴더로 복사
-2. **4a + 3b단계 (병렬)**: Codex 프로그램 `/cross-review` + Claude `claude/web` Next.js 화면 개발 ([3b_claude_web.md](../plan/orchestration/3b_claude_web.md) — Phantom 실기기 점검부터, devnet 시연 2 거래 링크가 끝난 증거)
+1. **4a + 3b단계 (병렬)**: Codex 프로그램 `/cross-review` + Claude `claude/web` Next.js 화면 개발 ([3b_claude_web.md](../plan/orchestration/3b_claude_web.md) — Phantom 실기기 점검부터, devnet 시연 2 거래 링크가 끝난 증거)
 
 ## 설계 선택지 (2단계에서 확정 — [ADR-013](../spec/decisions/ADR-013_온체인설계확정_계정형태_register_creator_리셋_order_id.md))
 - 정산 대기·포인트 재원·금고 토큰 계정: **PDA 토큰 계정** (`["creator_token", creator]`, `["point_reserve"]`, `["vault_token", merchant]`). 플랫폼 몫은 플랫폼 지갑 ATA
