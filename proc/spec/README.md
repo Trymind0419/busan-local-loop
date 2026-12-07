@@ -35,6 +35,8 @@
 | 관광객 보상 | `[확정]` | 실서비스: 기념 NFT + 사용 가능 포인트. 데모: 온체인 포인트 적립·표시만 (NFT, 포인트 사용은 후속) | [ADR-003](decisions/ADR-003_관광객보상_NFT와포인트.md), [ADR-011](decisions/ADR-011_PRD기준_데모범위_재정의.md) |
 | 정산 기준 | `[보류]` | 제작자 몫 확정·지급 시점 (데모는 "예정 수익" 기록·표시로 확정) | [정산 규칙 §5](rules/settlement_rules.md) |
 | 출전 트랙 & 대상 지역 | `[확정]` | 부산 블록체인 해커톤 2026 **Solana Venture** 트랙 / **부산 광안리** (가상 가게 2곳) | [ADR-006](decisions/ADR-006_출전트랙_SolanaVenture_부산.md), [seed_data §2](FSD/seed_data.md) |
+| 온체인 설계 | `[확정]` (데모) | `ad_vault` 명령 5개(`init_config`·`register_creator`·`deposit`·`pay`·`withdraw`), PDA 토큰 계정, 주문 약속 = 플랫폼 공동 서명, 자작 결제 거절, 데모 리셋은 새 출연진 방식, `order_id` = 밀리초×1000 | [ADR-013](decisions/ADR-013_온체인설계확정_계정형태_register_creator_리셋_order_id.md), [onchain_program](architecture/onchain_program.md) |
+| 결제 요청 API | `[확정]` (데모) | 코스 선택을 지갑에 연결, 두 QR이 한 엔드포인트(`/api/pay/{id}`), 보상 없는 재승인 `?reward=0`, 서버 사전 검사 + 시연 스위치 `DEMO_SKIP_PRECHECK` | [ADR-014](decisions/ADR-014_결제요청API_코스선택연결_사전검사_데모스위치.md), [api/](api/README.md) |
 
 미정 항목 전체 목록: [decisions/open_questions.md](decisions/open_questions.md)
 
@@ -53,9 +55,13 @@
 | [rules/settlement_rules.md](rules/settlement_rules.md) | 토큰·QR·보증금·차감·포인트·NFT·환불·부정 방지 규칙 |
 | [rules/permission_rules.md](rules/permission_rules.md) | 역할별 권한(RBAC), 인증 |
 | [architecture/data_model.md](architecture/data_model.md) | 데이터 모델(ERD 초안), 온체인/오프체인 경계 |
+| [architecture/onchain_program.md](architecture/onchain_program.md) | **온체인 프로그램 설계** — 계정(PDA 시드·필드·크기), 명령 5개(인자·서명자·검사 순서·토큰 이동), 오류 코드, 광고비 계산, 시연 대응 |
+| [architecture/diagrams.md](architecture/diagrams.md) | **ADR-012 기준 최신 도면** — 구성도, 돈 흐름, 계정 관계, 결제 순서도, `pay` 검사 순서, 주문·추천 노출 상태 전이, 인출 권한 (mermaid) |
+| [architecture/claude_design/](architecture/claude_design/README.md) | Claude Design 보드 원본 (ADR-012 이전 숫자, 참고용) |
 | [architecture/tech_stack.md](architecture/tech_stack.md) | 확정 기술 스택 및 개발·배포 환경 |
+| [api/](api/README.md) | **API 설계** — 주문 생성·조회, Solana Pay transaction request(GET/POST)와 서버의 코스 정보 서명(공동 서명), 조회·데모 API |
 | [nfr/security_compliance.md](nfr/security_compliance.md) | 보안, 개인정보, 국내 규제 위험 |
 | [work-rules/ai_rules.md](work-rules/ai_rules.md) | 이 명세로 개발할 AI의 행동 규칙 |
 | [work-rules/roadmap.md](work-rules/roadmap.md) | 단계별 로드맵과 검증 체크리스트 |
 | [work-rules/agent_workflow.md](work-rules/agent_workflow.md) | 멀티 에이전트 협업 단계와 산출물 |
-| [decisions/](decisions/) | ADR-001~012, 미정 항목 목록 |
+| [decisions/](decisions/) | ADR-001~014, 미정 항목 목록 |

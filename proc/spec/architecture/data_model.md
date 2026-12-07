@@ -57,7 +57,7 @@ erDiagram
         int visit_seq "해당 가게×지갑의 누적 방문 회차 (1=신규, 2+=재방문)"
         bool reward_applied "보상 거래 적용 여부"
         int expires_at "Unix timestamp (기본 +300초, 테스트 +3초)"
-        string status "pending/paid/expired/rejected"
+        string status "pending/paid (expired는 조회 때 시각으로 계산, api/orders.md §5)"
     }
     PAYMENT {
         string order_id
@@ -105,12 +105,14 @@ erDiagram
 | 데이터·동작 | 위치 | 설명 |
 |---|---|---|
 | 결제 토큰 전송 | 온체인 | Token-2022 (`decimals = 0`) |
-| 가게별 보증금 보관·인출 | 온체인 PDA (`MerchantVault`) | 가게 본인 서명만 인출 허용 (플랫폼 키 거절) |
+| 가게별 보증금 보관·인출 | 온체인 PDA (`MerchantVault`) + 금고 PDA 토큰 계정 (`vault_token`) | 가게 본인 서명만 인출 허용 (플랫폼 키 거절, `has_one`). `MerchantVault`에 신규/재방문·광고비·매출 누적 카운터 |
 | 결제 + 광고비 차감 + 40/20/40 분배 | 온체인 (`pay` 단일 명령) | 첫 방문·재방문 코스 결제 모두 동일 적용, 건당 상한 없음 |
 | 동일 주문 재결제 방지 | 온체인 PDA (`OrderRecord`) | `["order", merchant, order_id]` `init` 제약 |
 | 방문·재방문 횟수 기록 | 온체인 PDA (`VisitRecord`) | `["visit", merchant, tourist]` `paid_count` 누적 (신규 vs 재방문 성과 검증용) |
-| 관광객 포인트 적립 | 온체인 PDA (`TouristPoints`) + 포인트 재원 토큰 계정 | 출금 명령 없음 (현금화 불가 보장) |
-| 제작자 예정 수익 | 온체인 PDA (`CreatorEscrow`) + 정산 대기 토큰 계정 | 예정 수익 누적 보관 (실제 지급은 후속) |
-| 코스 귀속 확인 | 서버 DB 조회 + `platform_signer` 공동 서명 | 선택한 코스에 결제 가게가 포함되는지 서버가 확인 후 거래에 공동 서명 |
+| 관광객 포인트 적립 | 온체인 PDA (`TouristPoints`) + 포인트 재원 PDA 토큰 계정 (`["point_reserve"]`, `init_config`가 생성) | 출금 명령 없음 (현금화 불가 보장) |
+| 제작자 예정 수익 | 온체인 PDA (`CreatorEscrow`) + 정산 대기 PDA 토큰 계정 (`["creator_token", creator]`, 운영자의 `register_creator`가 생성) | 예정 수익 누적 보관 (실제 지급은 후속) |
+| 코스 귀속 확인 | 서버 DB 조회(지갑별 코스 선택) + `platform_signer` 공동 서명 | 선택한 코스에 결제 가게가 포함되는지 서버가 확인 후 거래에 공동 서명. 이 서명이 주문(금액·가게·만료)과 `on_course`·제작자를 함께 고정한다 ([solana_pay §5](../api/solana_pay.md)) |
 | 추천 노출 필터 | 서버가 온체인 금고 잔액 조회 | 금고 잔액 `≥ 3,000`(설정값)인 가게만 추천 목록 노출 |
 | 개인정보 | 오프체인 전용 | 공개 체인 기록 금지 |
+
+계정의 시드·필드·크기와 명령은 [onchain_program.md](onchain_program.md), 서버 DB 테이블은 [api/README §4](../api/README.md), 결정은 [ADR-013](../decisions/ADR-013_온체인설계확정_계정형태_register_creator_리셋_order_id.md)을 따른다.
