@@ -7,6 +7,7 @@ devnet에 배포된 금고 프로그램을 쓰는 Next.js 웹을 만들어, 시�
 1. `CLAUDE.md`, `proc/state/CURRENT_STATE.md`, 3a단계 인수인계 파일 (프로그램 주소, 토큰 주소)
 2. `proc/spec/api/`, `proc/spec/architecture/diagrams.md`
 3. `proc/spec/FSD/features.md` §1 Must·§4, `proc/spec/user-flow/scenarios.md` §3
+4. 화면에 보일 문구·숫자: `proc/spec/architecture/claude_design/1_prd_simple/board_text.md` (Main·Demo 보드)
 
 ## 만들 것 (이 순서로)
 1. 가게: 주문 화면(금액 입력 → 주문 QR), 금고 예치·인출, 시연용 정산 내역

@@ -1,0 +1,20 @@
+{
+  "v": 3,
+  "createdOnFiles": {"v": 1, "at": "2026-12-02T11:00:00Z"},
+  "title": "참여형 경제 다이어그램",
+  "launch": {"view": "canvas"},
+  "pages": [],
+  "boards": {
+    "Main.dc.html": {"x": 0, "y": 0, "w": 1888, "h": 1256, "title": "아이디어 플로우"},
+    "MoneyFlow.dc.html": {"x": 1968, "y": 0, "w": 1408, "h": 1628, "title": "결제 1건, 돈의 흐름"},
+    "Architecture.dc.html": {"x": 0, "y": 1748, "w": 1872, "h": 1560, "title": "아키텍처"},
+    "Sequence.dc.html": {"x": 1952, "y": 1748, "w": 1680, "h": 1496, "title": "결제 순서"},
+    "Demo.dc.html": {"x": 0, "y": 3428, "w": 1760, "h": 880, "title": "데모 10장면"},
+    "Expansion.dc.html": {"x": 1840, "y": 3428, "w": 1520, "h": 984, "title": "확장 경로"}
+  },
+  "order": ["Main.dc.html", "MoneyFlow.dc.html", "Architecture.dc.html", "Sequence.dc.html", "Demo.dc.html", "Expansion.dc.html"],
+  "notes": {
+    "canvasTitle": {"x": 0, "y": -300, "text": "「참여형 경제」(가칭) — 아이디어 플로우 · 아키텍처 · 다이어그램", "kind": "title1", "maxW": 3376}
+  },
+  "designSystems": []
+}

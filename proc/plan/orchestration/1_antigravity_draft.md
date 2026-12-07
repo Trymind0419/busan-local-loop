@@ -9,6 +9,7 @@
 3. `proc/spec/work-rules/agent_workflow.md` §2.1
 4. `proc/spec/hackathon_guideline.md`, `proc/spec/prd_hackathon.md`
 5. `proc/spec/` 나머지 (rules/settlement_rules.md, FSD/features.md, FSD/seed_data.md, user-flow/scenarios.md, architecture/, decisions/)
+6. 다이어그램: `proc/spec/architecture/claude_design/README.md` → `1_prd_simple/board_text.md` (결제 흐름·구조·시연 순서). `2_full_pre_prd`는 PRD 이전이라 참고만
 
 ## 만들 것
 `proc/plan/2026-12-07_구현초안.md` (한국어) 에 다음을 모두 쓴다.

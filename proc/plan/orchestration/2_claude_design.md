@@ -7,6 +7,7 @@
 1. `CLAUDE.md`, `proc/state/CURRENT_STATE.md`, `proc/spec/work-rules/agent_workflow.md` §2.2
 2. `proc/plan/2026-12-07_구현초안.md` 와 1단계 인수인계 파일 (`proc/state/handoffs/*_antigravity_draft.md`)
 3. `proc/spec/prd_hackathon.md`, `proc/spec/rules/settlement_rules.md`, `proc/spec/FSD/seed_data.md`, `proc/spec/user-flow/scenarios.md`, `proc/spec/architecture/data_model.md`
+4. 기존 다이어그램: `proc/spec/architecture/claude_design/README.md`와 `1_prd_simple/board_text.md`. `diagrams.md`의 구성도·순서도는 이 보드와 맞춘다. `2_full_pre_prd`(PRD 이전)의 수수료 대납·포인트 사용·환불은 가져오지 않는다
 
 ## 만들 것
 - `proc/spec/architecture/onchain_program.md`: 계정(PDA 시드, 필드, 크기), 명령(`init_config`, `deposit`, `pay`, 보상 없는 결제, `withdraw`)의 인자·서명자·검사 순서·토큰 이동, 오류 코드, 광고비 계산 min(floor(결제액×10%), 3,000) · 40/20/40 · 내림·잔여분 플랫폼

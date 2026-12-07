@@ -35,6 +35,7 @@
 | `proc/spec/architecture/diagrams.md` | 구성도, 결제 거래 순서도, 주문 상태 전이 (mermaid) |
 | `proc/spec/decisions/ADR-0NN_*.md` | 설계 중 내린 결정. 예: 보상 없는 결제를 별도 명령으로 둘지 (Q-25) |
 - 화면 목록은 [features.md](../FSD/features.md) §1 Must와 §4를 그대로 쓴다. 바꿀 때만 고친다.
+- 기존 다이어그램(Claude Design 보드)은 [claude_design/](../architecture/claude_design/README.md)에 있다. 에이전트는 `board_text.md`를 읽는다. `1_prd_simple`이 현재 기준이고, `2_full_pre_prd`는 PRD 이전이라 참고만 한다.
 - 시간 상한: 2~3시간
 
 ### 2.3 Claude — 개발 순서
