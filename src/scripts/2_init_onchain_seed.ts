@@ -4,7 +4,7 @@
 // 가게 A의 100,000 예치는 하지 않는다 (시연 1에서 화면으로 한다).
 import { PublicKey } from "@solana/web3.js";
 import { AD_FEE_BPS, CREATOR_BPS, MERCHANT_B_VAULT_TARGET, POINT_BPS } from "../shared/constants";
-import { loadKey, writeDeployment } from "../shared/env";
+import { loadKey, redactRpc, writeDeployment } from "../shared/env";
 import { configPda, creatorPda, creatorTokenPda, pointReservePda, vaultPda, vaultTokenPda, paymentAta } from "../shared/pda";
 import { tokenBalance } from "../shared/token2022";
 import {
@@ -19,7 +19,7 @@ async function main() {
   const { env, connection, program } = ctx;
   const d = requireDeployment(ctx, "seed:onchain");
   if (!d.payment_mint) throw new StateMismatchError("배치 파일에 payment_mint가 없다 — seed:token을 먼저 돌린다");
-  console.log(`클러스터 ${env.cluster} · RPC ${env.rpcUrl} · 프로그램 ${program.programId.toBase58()}`);
+  console.log(`클러스터 ${env.cluster} · RPC ${redactRpc(env.rpcUrl)} · 프로그램 ${program.programId.toBase58()}`);
 
   const platform = loadKey(env, "platform");
   const merchantB = loadKey(env, "merchant_b");

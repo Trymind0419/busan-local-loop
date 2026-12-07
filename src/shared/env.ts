@@ -82,7 +82,10 @@ export function loadEnv(overrides: { cluster?: Cluster } = {}): EnvConfig {
 }
 
 function defaultRpc(cluster: Cluster, rpcPort: string): string {
-  return cluster === "devnet" ? "https://api.devnet.solana.com" : `http://127.0.0.1:${rpcPort}`;
+  // 공용 RPC(api.devnet.solana.com)는 이 PC에 429를 돌려준다 → .env의 DEVNET_RPC_URL(Helius 등)을 우선한다. 키가 든 URL이라 출력·커밋 금지
+  return cluster === "devnet"
+    ? process.env.DEVNET_RPC_URL || "https://api.devnet.solana.com"
+    : `http://127.0.0.1:${rpcPort}`;
 }
 
 // ───────────── 키 ─────────────
@@ -115,6 +118,15 @@ export async function assertCluster(connection: Connection, cluster: Cluster): P
   if (genesis === GENESIS_MAINNET) throw new WrongClusterError("mainnet-beta에는 쓰지 않는다 (genesis hash 일치)");
   if (cluster === "devnet" && genesis !== GENESIS_DEVNET) {
     throw new WrongClusterError(`--cluster devnet인데 RPC의 genesis hash가 devnet이 아니다 (${genesis})`);
+  }
+}
+
+/** 로그용: RPC 주소에서 경로·쿼리(API 키가 들어간다)를 뺀 호스트만 돌려준다. */
+export function redactRpc(url: string): string {
+  try {
+    return new URL(url).origin;
+  } catch {
+    return "(RPC 주소 형식 오류)";
   }
 }
 

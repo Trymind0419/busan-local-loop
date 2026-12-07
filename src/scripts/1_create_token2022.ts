@@ -11,6 +11,7 @@ import {
   loadKey,
   loadKeypairFile,
   readDeployment,
+  redactRpc,
   saveKeypair,
   writeDeployment,
 } from "../shared/env";
@@ -42,7 +43,7 @@ type WalletName = (typeof WALLETS)[number];
 async function main() {
   const ctx = await bootstrap(parseArgs());
   const { env, connection } = ctx;
-  console.log(`클러스터 ${env.cluster} · RPC ${env.rpcUrl}`);
+  console.log(`클러스터 ${env.cluster} · RPC ${redactRpc(env.rpcUrl)}`);
 
   const keys = Object.fromEntries(WALLETS.map((n) => [n, loadKey(env, n)])) as Record<WalletName, Keypair>;
   const platform = keys.platform;

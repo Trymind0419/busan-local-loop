@@ -9,6 +9,7 @@
     "localnet:down": "bash scripts/localnet.sh down",
     "program:build": "bash scripts/program.sh build",
     "program:deploy": "bash scripts/program.sh deploy",
+    "program:buffers": "bash scripts/program.sh buffers",
     "seed:token": "bash scripts/ts.sh scripts/1_create_token2022.ts",
     "seed:onchain": "bash scripts/ts.sh scripts/2_init_onchain_seed.ts",
     "demo:reset": "bash scripts/ts.sh scripts/3_reset_demo.ts",
