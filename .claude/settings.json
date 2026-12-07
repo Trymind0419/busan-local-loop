@@ -21,7 +21,11 @@
       "Grep",
       "NotebookEdit",
       "WebFetch",
-      "WebSearch"
+      "WebSearch",
+      "Monitor",
+      "TaskStop",
+      "Agent",
+      "Skill"
     ],
     "deny": [
       "Bash(sudo *)",
