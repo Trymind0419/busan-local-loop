@@ -2,15 +2,22 @@
 
 > 통합 담당만 고친다 (메인 폴더, 병합 뒤). 작업 브랜치의 에이전트는 이 파일을 고치지 말고 `proc/state/handoffs/`에 새 파일을 만든다 (AGENTS.md "멀티 에이전트 협업" 절).
 
-- 갱신: 2026-12-07 (Antigravity, 오너 승인으로 `antigravity/draft` 병합 뒤)
-- 예선 제출: **2026-12-09** (D-2)
+- 갱신: 2026-12-08 (Claude 지휘자, 오너 승인으로 `claude/design` 병합 뒤)
+- 예선 제출: **2026-12-09** (D-1)
 - 흐름: [agent_workflow.md](../spec/work-rules/agent_workflow.md) — Antigravity(초안) → Claude(설계) → Claude(개발) → Codex(검수)
 - 넘기는 방식: 수동(기본) 또는 Orca 오케스트레이션(선택, §4). 단계별 지시서: [`proc/plan/orchestration/`](../plan/orchestration/)
 
 ## 지금 단계
-**0단계·1단계 완료** → 다음은 **2단계 Claude 상세 설계 (`claude/design`)**
+**0~2단계 완료** → 다음은 **3a단계 Claude 프로그램 개발 (`claude/program`)**
 
 ## 완료
+- **2단계 설계 도면** (브랜치 `claude/design`, 커밋 `13a7c10`·`7399f7c`·`0aa9d17`, 2026-12-08 `main` 병합):
+  - 온체인: [onchain_program.md](../spec/architecture/onchain_program.md) — PDA 6종 + 토큰 계정 3종, 명령 **5개**(`init_config`·`register_creator`·`deposit`·`pay`·`withdraw`), 오류 `6000~6009`, 시드·리셋 스크립트 3개, `.env`·`src/shared/` 규격, 빌드·테스트·배포 절차 (Anchor 1.1.2 컴파일·LiteSVM 실행으로 실측 보정)
+  - API: [`proc/spec/api/`](../spec/api/README.md) — 주문(`orders`), Solana Pay transaction request·웹 QR 폴백(`solana_pay`), 조회(`reads`), SQLite DDL(`sqlite_schema`)
+  - 도면: [diagrams.md](../spec/architecture/diagrams.md) — mermaid 8개 (ADR-012 기준 단일 최신 도면)
+  - 결정: [ADR-013](../spec/decisions/ADR-013_온체인설계확정_계정형태_register_creator_리셋_order_id.md)(온체인)·[ADR-014](../spec/decisions/ADR-014_결제요청API_코스선택연결_사전검사_데모스위치.md)(API), 새 질문 Q-28~Q-32
+  - 인수인계: [2026-12-07_claude_design.md](handoffs/2026-12-07_claude_design.md) (시연 1~6·별도 검증 ↔ 계정·명령·API 대응표)
+  - 병합 뒤 지휘자가 고친 것: 3a·3b 지시서(등록 경로, 명령 5개, 테스트 순서, `.keys/` 복사 요청, 끝난 증거), `AGENTS.md` #11 `.env.example` 예외, 1단계 구현 초안 맨 위 "설계 문서로 대체됨" 표시
 - **1단계 구현 초안 및 ADR-012 명세 전체 동기화** (브랜치 `antigravity/draft`, 커밋 `85d9364`·`7ec5b9a`):
   - 구현 초안: [2026-12-07_구현초안.md](../plan/2026-12-07_구현초안.md) · 인수인계: [2026-12-07_antigravity_draft.md](handoffs/2026-12-07_antigravity_draft.md)
   - 수상작 12선·Solana RFS 프로세스 분석: [20261207_SolanaVenture_수상작_프로세스분석.md](../research/20261207_SolanaVenture_수상작_프로세스분석.md)
@@ -40,15 +47,16 @@
   - `creator`: `72hzoRc8SSkNJjUEDTnwJ9c9pcgXaSWrfd1mGZjRuPFz`
 
 ## 막힌 것 / 준비할 것
-- **devnet SOL 충전**: CLI `solana airdrop`이 공용 RPC 한도에 걸리므로, devnet 배포 전 [공식 Faucet](https://faucet.solana.com)(GitHub 로그인 권장)에서 `platform`, `merchant_a`, `tourist_1`에 devnet SOL 확보 필요 (로컬 Surfpool 개발·테스트는 즉시 가능)
-- 코드 없음 (`src/` 비어 있음 — 3단계에서 작성)
+- **devnet SOL 충전 (오너 조치, 3a의 devnet 배포를 막는다)**: `platform` 지갑에 **2.5 SOL 이상** ([Q-31](../spec/decisions/open_questions.md) — 배포 약 1 SOL 추정 + 업그레이드 버퍼 여유 + 시드). CLI `solana airdrop`이 공용 RPC 한도에 걸리므로 [공식 Faucet](https://faucet.solana.com)(GitHub 로그인 권장)을 쓴다. 나머지 지갑은 `seed:token`이 보충한다. 로컬 Surfpool 개발·테스트는 즉시 가능
+- **ADR-013·014 오너 검토**: 둘 다 "오너 검토 전"으로 병합했다. 특히 볼 곳 — 5번째 명령 `register_creator`, 제작자 본인 결제 = 코스 밖, 시연 스위치 `DEMO_SKIP_PRECHECK`, 재촬영 때 가게 A·관광객 주소가 바뀌는 리셋(`demo:reset --new-cast`), 서버가 먼저 서명하는 순서(ADR-014 #17)
+- **Phantom 실기기 확인 전**: 서버가 미리 서명한 거래의 경고·변경 여부에 따라 촬영 경로가 갈린다 ([Q-30](../spec/decisions/open_questions.md), 3b 첫 작업)
+- 코드 없음 (`src/` 비어 있음 — 3a부터 작성)
 
 ## 다음 할 일
-1. **2단계 (설계)**: Claude가 `claude/design` 작업대에서 [2026-12-07_구현초안.md](../plan/2026-12-07_구현초안.md) §5 설계 질문 4개에 답하며 `onchain_program.md`, `proc/spec/api/`, `diagrams.md` 작성 ([2_claude_design.md](../plan/orchestration/2_claude_design.md))
-2. **3a단계 (프로그램)**: Claude가 `claude/program` 작업대에서 Anchor `ad_vault` 구현·Surfpool 테스트·devnet 배포
-3. **4a + 3b단계 (병렬)**: Codex 프로그램 `/cross-review` + Claude `claude/web` Next.js 화면 개발
+1. **3a단계 (프로그램)**: Claude가 `claude/program` 작업대에서 [onchain_program.md](../spec/architecture/onchain_program.md)대로 Anchor `ad_vault` 구현·Surfpool 시나리오 테스트·devnet 배포 ([3a_claude_program.md](../plan/orchestration/3a_claude_program.md)). 끝나면 지휘자가 작업대 `.keys/`의 `ad_vault-keypair.json`·`payment_mint.json`을 메인 폴더로 복사
+2. **4a + 3b단계 (병렬)**: Codex 프로그램 `/cross-review` + Claude `claude/web` Next.js 화면 개발 ([3b_claude_web.md](../plan/orchestration/3b_claude_web.md) — Phantom 실기기 점검부터, devnet 시연 2 거래 링크가 끝난 증거)
 
-## 남은 설계 선택지 (2단계에서 확정)
-- `CreatorEscrow`·`PointReserve` 토큰 계정 형태 (ATA vs PDA TokenAccount)
-- 데모 재촬영(리셋) 시 `VisitRecord` 초기 상태 복구 전략 (`3_reset_demo.ts` 지갑 스왑 권장)
-- `order_id` 채번 형식 (`u64` 단조 증가)
+## 설계 선택지 (2단계에서 확정 — [ADR-013](../spec/decisions/ADR-013_온체인설계확정_계정형태_register_creator_리셋_order_id.md))
+- 정산 대기·포인트 재원·금고 토큰 계정: **PDA 토큰 계정** (`["creator_token", creator]`, `["point_reserve"]`, `["vault_token", merchant]`). 플랫폼 몫은 플랫폼 지갑 ATA
+- 재촬영 리셋: 프로그램 리셋 명령 없음. 리허설은 Surfpool 재시작, devnet은 `demo:reset --new-cast`로 새 출연진(가게 A·관광객 2·제작자 키페어 교체)
+- `order_id`: `u64` = `max(직전+1, 현재 밀리초×1000)`, 시드는 `to_le_bytes()`, API에서는 문자열
