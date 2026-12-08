@@ -3,13 +3,15 @@
 // 실시간 결제 결과(스플릿 영수증), 성과 리포트(온체인 신규/재방문).
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Transaction } from "@solana/web3.js";
 import { TopBar } from "@/components/TopBar";
 import { WalletBar } from "@/components/WalletBar";
 import { useAppConfig, useSigner, type Signer } from "@/components/Providers";
 import { QrCode } from "@/components/QrCode";
 import { SplitReceiptCard } from "@/components/SplitReceiptCard";
+import { PayBlockDialog, type PayBlockAction } from "@/components/PayBlockDialog";
+import { attemptCopy, insecureQrCopy, issuedTimeoutCopy, ISSUED_TIMEOUT_SEC, type BlockCopy } from "@/lib/payBlock";
 import type { Dashboard, MerchantListItem, OrderResponse, OrderView } from "@/lib/types";
 import { api, b64ToBytes, fmtTime, num, short, won } from "@/lib/client/util";
 import { usePolling, useNow } from "@/lib/client/hooks";
@@ -325,11 +327,22 @@ function OrderPanel({ merchantId, hasVault, onPaid }: { merchantId: string; hasV
   const live = poll.data?.order.order_id === order?.order_id ? poll.data : null;
   const status = live?.order.status ?? order?.status;
   const receipt = live?.receipt ?? null;
+  const lastAttempt = live?.last_attempt ?? null;
+
+  // ── 결제 막힘 팝업 (ADR-016) ──
+  // block: 지금 띄운 팝업. issued: 손님 휴대폰에 거래가 뜬 시도 (화면이 처음 본 시각부터 60초를 잰다).
+  const [block, setBlock] = useState<{ copy: BlockCopy; kind: "rejected" | "timeout" | "insecure"; code: string | null } | null>(null);
+  const [issued, setIssued] = useState<{ orderId: string; seq: number; seenAt: number; account: string | null } | null>(null);
+  const [pcOnly, setPcOnly] = useState(false); // "PC에서만 시연" — 이 화면에서는 https 아님 팝업을 다시 띄우지 않는다
+  const handled = useRef<{ orderId: string; seq: number }>({ orderId: "", seq: 0 });
+  const timeoutShown = useRef("");
 
   useEffect(() => {
     setOrder(null);
     setErr(null);
     setTamper(null);
+    setBlock(null);
+    setIssued(null);
   }, [merchantId]);
   useEffect(() => {
     if (config) setTtl(config.order_ttl.default);
@@ -339,14 +352,36 @@ function OrderPanel({ merchantId, hasVault, onPaid }: { merchantId: string; hasV
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [status]);
 
+  // 새 시도(seq 증가)만 처리한다 — 폴링 응답 순서가 뒤바뀌어도 옛 시도로 다시 띄우지 않는다.
+  useEffect(() => {
+    if (!order || !lastAttempt) return;
+    if (handled.current.orderId !== order.order_id) handled.current = { orderId: order.order_id, seq: 0 };
+    if (lastAttempt.seq <= handled.current.seq) return;
+    handled.current.seq = lastAttempt.seq;
+    if (lastAttempt.kind === "rejected") {
+      setIssued(null);
+      const c = attemptCopy(lastAttempt);
+      if (c) setBlock({ copy: c, kind: "rejected", code: lastAttempt.code });
+    } else {
+      setIssued({ orderId: order.order_id, seq: lastAttempt.seq, seenAt: Math.floor(Date.now() / 1000), account: lastAttempt.account });
+      setBlock((b) => (b?.kind === "rejected" ? null : b)); // 손님이 다시 찍어 거래가 나갔으면 지난 거절 팝업은 닫는다
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [order?.order_id, lastAttempt?.seq]);
+
   async function create() {
     setBusy(true);
     setErr(null);
     setTamper(null);
+    setBlock(null);
+    setIssued(null);
     try {
       const r = await api<{ order: OrderView }>("/api/orders", { method: "POST", json: { merchant_id: merchantId, amount, ttl_seconds: ttl } });
       setOrder(r.order);
       setTab("solana");
+      if (!r.order.solana_pay_url.startsWith("solana:https://") && !pcOnly) {
+        setBlock({ copy: insecureQrCopy(r.order.solana_pay_url), kind: "insecure", code: null });
+      }
     } catch (e) {
       setErr((e as Error).message);
     } finally {
@@ -370,6 +405,59 @@ function OrderPanel({ merchantId, hasVault, onPaid }: { merchantId: string; hasV
   const ttlTest = config?.order_ttl.test ?? 3;
   const ttlDefault = config?.order_ttl.default ?? 300;
   const solanaHttps = order?.solana_pay_url.startsWith("solana:https://");
+  const waitingIssued = Boolean(issued && order && issued.orderId === order.order_id && status === "pending" && remain > 0);
+
+  // 거래가 손님 휴대폰에 뜬 뒤 60초가 지나도 온체인 기록이 없으면 확인 팝업 (주문이 아직 유효할 때만, 시도마다 한 번).
+  useEffect(() => {
+    if (!waitingIssued || !issued) return;
+    const key = `${issued.orderId}:${issued.seq}`;
+    if (timeoutShown.current === key || now - issued.seenAt < ISSUED_TIMEOUT_SEC) return;
+    timeoutShown.current = key;
+    setBlock({ copy: issuedTimeoutCopy(), kind: "timeout", code: null });
+  }, [now, waitingIssued, issued]);
+  // 결제가 확인되면 "기록되지 않았습니다" 팝업은 맞지 않으므로 닫는다.
+  useEffect(() => {
+    if (status === "paid") setBlock((b) => (b?.kind === "timeout" ? null : b));
+  }, [status]);
+
+  const blockActions: PayBlockAction[] = [];
+  if (block?.kind === "insecure") {
+    blockActions.push({
+      label: "PC에서만 시연 (다시 띄우지 않기)",
+      testId: "pay-block-pc-only",
+      onClick: () => {
+        setPcOnly(true);
+        setBlock(null);
+      },
+    });
+  } else if (block?.code === "ORDER_EXPIRED" || (block?.kind === "timeout" && status !== "pending")) {
+    blockActions.push({
+      label: "새 QR 만들기",
+      testId: "pay-block-new-qr",
+      onClick: () => {
+        setBlock(null);
+        void create();
+      },
+    });
+  } else if (block?.code === "REWARD_UNAVAILABLE" && status === "pending") {
+    blockActions.push({
+      label: "웹 결제 QR 보기",
+      testId: "pay-block-web-qr",
+      onClick: () => {
+        setTab("web");
+        setBlock(null);
+      },
+    });
+  } else if (block?.code === "ORDER_ALREADY_PAID" && receipt) {
+    blockActions.push({
+      label: "영수증 보기",
+      testId: "pay-block-receipt",
+      onClick: () => {
+        setBlock(null);
+        document.querySelector('[data-testid="qr-area"]')?.scrollIntoView({ behavior: "smooth", block: "center" });
+      },
+    });
+  }
 
   return (
     <section className="card" data-testid="order-panel">
@@ -453,13 +541,20 @@ function OrderPanel({ merchantId, hasVault, onPaid }: { merchantId: string; hasV
                   </a>
                 </div>
               )}
-              <div className="muted small">
-                {status === "pending" && remain > 0 ? (
-                  <>
-                    <span className="spin" /> 결제를 기다리는 중 — 온체인 주문 기록이 생기면 바로 영수증이 뜹니다
-                  </>
-                ) : null}
-              </div>
+              {waitingIssued ? (
+                <div className="pb-status" role="status" data-testid="pay-issued-status">
+                  <span className="spin" /> 손님 휴대폰에 결제 내용이 떴어요. 승인을 기다리는 중
+                  {issued?.account ? <span className="small">(지갑 {issued.account})</span> : null}
+                </div>
+              ) : (
+                <div className="muted small">
+                  {status === "pending" && remain > 0 ? (
+                    <>
+                      <span className="spin" /> 결제를 기다리는 중 — 온체인 주문 기록이 생기면 바로 영수증이 뜹니다
+                    </>
+                  ) : null}
+                </div>
+              )}
               {config?.demo_sign && status === "pending" && remain > 0 && (
                 <div className="row">
                   <button className="btn ghost small" onClick={tamperTry} disabled={tamperBusy} data-testid="tamper-btn">
@@ -477,6 +572,7 @@ function OrderPanel({ merchantId, hasVault, onPaid }: { merchantId: string; hasV
           {status === "paid" && !receipt && <div className="muted">영수증 불러오는 중…</div>}
         </div>
       )}
+      <PayBlockDialog copy={block?.copy ?? null} onClose={() => setBlock(null)} actions={blockActions} />
     </section>
   );
 }

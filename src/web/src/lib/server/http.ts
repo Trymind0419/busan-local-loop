@@ -42,6 +42,9 @@ const STATUS: Record<ErrorCode, number> = {
   INTERNAL: 500,
 };
 
+/** 모든 오류 코드 (화면 문구 매핑이 빠짐없이 덮는지 테스트가 본다 — payBlock.ts). */
+export const ERROR_CODES = Object.keys(STATUS) as ErrorCode[];
+
 export class ApiError extends Error {
   constructor(
     public code: ErrorCode,
@@ -66,7 +69,7 @@ export function scrub(msg: string): string {
   return msg.replace(/https?:\/\/[^\s"')]+/g, "<rpc>");
 }
 
-function toApiError(e: unknown): ApiError {
+export function toApiError(e: unknown): ApiError {
   if (e instanceof ApiError) return e;
   const msg = e instanceof Error ? e.message : String(e);
   const looksRpc = /fetch failed|ECONN|ETIMEDOUT|429|502|503|504|Too Many Requests|failed to get|network/i.test(msg);

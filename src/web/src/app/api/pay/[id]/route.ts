@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { baseUrl, CORS, NO_STORE } from "@/lib/server/http";
+import { recordAttemptSafe } from "@/lib/server/attempts";
+import { baseUrl, CORS, NO_STORE, toApiError } from "@/lib/server/http";
 import { buildPay, payMetadata } from "@/lib/server/pay";
 import { handle } from "@/lib/server/route";
 
@@ -22,7 +23,20 @@ export const POST = handle<{ id: string }>(
     } catch {
       account = undefined;
     }
-    const r = await buildPay(ctx, id, account, u.searchParams.get("reward") === "0", baseUrl(req, ctx.env.publicBaseUrl));
+    let r: Awaited<ReturnType<typeof buildPay>>;
+    try {
+      r = await buildPay(ctx, id, account, u.searchParams.get("reward") === "0", baseUrl(req, ctx.env.publicBaseUrl));
+    } catch (e) {
+      // 거절 이유를 주문에 남긴다 — Phantom이 보여 주지 않으므로 가게 화면이 last_attempt로 띄운다 (ADR-016). 응답은 그대로.
+      const err = toApiError(e);
+      recordAttemptSafe(ctx.db, id, account, { kind: "rejected", error: err });
+      throw err;
+    }
+    recordAttemptSafe(ctx.db, id, account, {
+      kind: "issued",
+      message: r.message,
+      details: { on_course: r.on_course, expect_reward: r.expect_reward },
+    });
     return NextResponse.json(
       {
         transaction: r.transaction,

@@ -9,6 +9,8 @@ import { TopBar } from "@/components/TopBar";
 import { WalletBar } from "@/components/WalletBar";
 import { useAppConfig, useSigner } from "@/components/Providers";
 import { SplitReceiptCard } from "@/components/SplitReceiptCard";
+import { PayBlockDialog } from "@/components/PayBlockDialog";
+import { payBlockCopy, txFailureCopy, type BlockCopy } from "@/lib/payBlock";
 import type { Course, OrderResponse } from "@/lib/types";
 import { api, b64ToBytes, HttpError, num, short, won } from "@/lib/client/util";
 import { useNow } from "@/lib/client/hooks";
@@ -36,6 +38,7 @@ export function PayView({ orderId }: { orderId: string }) {
   const [course, setCourse] = useState<Course | null>(null);
   const [courseBusy, setCourseBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const [block, setBlock] = useState<BlockCopy | null>(null); // 결제 막힘 팝업 (ADR-016)
   const phaseRef = useRef(phase);
   phaseRef.current = phase;
   const paying = useRef(false);
@@ -121,6 +124,8 @@ export function PayView({ orderId }: { orderId: string }) {
   }
 
   function failTo(f: TxFailure) {
+    const c = txFailureCopy(f); // 결제를 막는 거절은 팝업으로도 (예산 부족·취소는 아님, ADR-016 #6)
+    if (c) setBlock(c);
     if (f.kind === "budget") setPhase({ name: "no_reward_offer", reason: "광고 예산 부족 — 보상 없음" });
     else if (f.kind === "already_paid" || f.kind === "expired") setPhase({ name: "rejected", text: f.text, retry: false });
     else setPhase({ name: "rejected", text: f.code ? `${f.text} (오류 ${f.code})` : f.text, retry: true });
@@ -148,7 +153,8 @@ export function PayView({ orderId }: { orderId: string }) {
     const approvedOnCourse = rewardZero ? true : shown?.status !== "off_course";
     const approvedReward = rewardZero ? false : shown?.status === "reward";
     setNotice(null);
-    setPhase({ name: "signing", note: attempt ? "승인 시간이 지나 새 거래로 다시 묻습니다" : undefined });
+    setBlock(null);
+    setPhase({ name: "signing", note: attempt ?"승인 시간이 지나 새 거래로 다시 묻습니다" : undefined });
     setProbeState(null);
     let orderRecord: string | undefined;
     try {
@@ -172,6 +178,7 @@ export function PayView({ orderId }: { orderId: string }) {
       } catch (e) {
         const msg = (e as Error).message ?? String(e);
         if (msg === "WALLET_CHANGED") {
+          setBlock(txFailureCopy({ kind: "wallet_changed", text: "지갑이 거래를 바꿨습니다 — 보내지 않았습니다", code: null }));
           setPhase({ name: "rejected", text: "지갑이 거래를 바꿨습니다 — 보내지 않았습니다", retry: true });
         } else {
           setPhase({ name: "rejected", text: describeFailure([], msg).kind === "user_rejected" ? "지갑에서 승인을 취소했습니다" : `서명 실패: ${msg}`, retry: true });
@@ -198,6 +205,7 @@ export function PayView({ orderId }: { orderId: string }) {
       setPhase({ name: "rejected", text: "거래가 확정되지 않았습니다. 다시 시도해 주세요", retry: true });
     } catch (e) {
       if (e instanceof HttpError) {
+        if (e.code !== "REWARD_UNAVAILABLE") setBlock(payBlockCopy(e.code, e.details, "tourist", e.message));
         if (e.code === "REWARD_UNAVAILABLE") setPhase({ name: "no_reward_offer", reason: "광고 예산 부족 — 보상 없음" });
         else if (e.code === "ORDER_EXPIRED" || e.code === "ORDER_ALREADY_PAID") setPhase({ name: "rejected", text: e.message, retry: false });
         else setPhase({ name: "rejected", text: e.message, retry: true });
@@ -208,6 +216,7 @@ export function PayView({ orderId }: { orderId: string }) {
         failTo(e);
         return;
       }
+      setBlock(payBlockCopy("CLIENT_ERROR", {}, "tourist", (e as Error).message));
       setPhase({ name: "rejected", text: (e as Error).message, retry: true });
     }
   }
@@ -390,6 +399,7 @@ export function PayView({ orderId }: { orderId: string }) {
           )}
         </section>
       )}
+      <PayBlockDialog copy={block} onClose={() => setBlock(null)} />
     </main>
   );
 }
