@@ -1,0 +1,79 @@
+# 3f 결제 막힘 팝업 인수인계
+
+- 날짜·에이전트·브랜치: 2026-12-08 · Claude (작업 에이전트, Orca task `task_01745dca7a97`) · `Trymind0419/claude-web`
+- 단계: 3(개발) — 3f. 지시서 [3f_claude_payblock.md](../../plan/orchestration/3f_claude_payblock.md)
+- 커밋: `1cea001`(ADR·명세) → `dfee6fb`(기능·테스트) → `6c915e3`(표시 다듬기). 시작 전 `git merge main`(`601e68a`까지)
+
+## 한 것 (바뀐 파일 경로)
+
+**계약 (코드보다 먼저)** — [ADR-016](../../spec/decisions/ADR-016_결제시도기록_last_attempt_결제막힘팝업.md)
+- `POST /api/pay/{id}`가 끝날 때마다 주문별 **마지막 시도 1줄**을 SQLite `order_pay_attempts`에 덮어쓴다 (`seq` +1). 거절 → `rejected` + 코드·메시지·`details`, 발급(200) → `issued` + 지갑에 보낸 `message`·`{on_course, expect_reward}`
+- `GET /api/orders/{id}` 응답에 `last_attempt` **추가** (`{seq, kind, code, message, details, at, account}`, 없으면 `null`). 기존 필드·`POST /api/pay` 응답 본문은 그대로
+- 명세: `proc/spec/api/orders.md` §3·§3.3(새 절), `solana_pay.md` §3.1(시도 기록)·§7, `sqlite_schema.md` §2.10(DDL)·§3.2(재시드 때 지움)·§4
+
+**서버**
+- `src/web/src/lib/server/attempts.ts` (새): `recordAttempt`·`recordAttemptSafe`·`getLastAttempt`·`safeDetails`·`shortAccount`
+- `src/web/src/lib/server/db.ts`: `order_pay_attempts` 표 (`CREATE TABLE IF NOT EXISTS`, `SCHEMA_VERSION`은 그대로 → 기존 촬영 DB를 지우지 않고 표만 더한다), 재시드 삭제 목록에 추가
+- `src/web/src/lib/server/http.ts`: `ERROR_CODES` 내보내기, `toApiError` export
+- `src/web/src/lib/server/orders.ts`: 응답에 `last_attempt`
+- `src/web/src/app/api/pay/[id]/route.ts`: `buildPay` 앞뒤로 기록 (결제 거래·서명·검사는 손대지 않음)
+- `src/web/src/lib/types.ts`: `LastAttempt`, `OrderResponse.last_attempt`
+
+**화면**
+- `src/web/src/lib/payBlock.ts` (새): 코드 → 팝업 문구 (`http.ts` `ErrorCode` 18개 전부 + 화면 전용 `NOT_CONFIRMED`·`QR_NOT_HTTPS`·`TX_*`). 가게/관광객 시점별 문구
+- `src/web/src/components/PayBlockDialog.tsx` (새) + `pay-block.css` (새): 네이티브 `<dialog>.showModal()`, `role="dialog"`·`aria-modal`·`aria-labelledby/describedby`, Esc·바깥 클릭·닫기 버튼, 열릴 때 닫기 버튼으로 포커스, 닫히면 원래 자리로. 색은 `globals.css` 변수만 빌려 씀
+- `src/web/src/app/merchant/MerchantView.tsx` (QR 패널)
+- `src/web/src/app/tourist/pay/[orderId]/PayView.tsx`
+
+**팝업 목록**
+| 언제 | 어디 | 무엇 |
+|---|---|---|
+| `last_attempt.kind = rejected` (seq 증가) | 가게 QR 패널 | 코드별 팝업 + 숫자 + 할 일 + 손님 지갑 줄인 주소. 버튼: 만료 → "새 QR 만들기", 보상 불가 → "웹 결제 QR 보기", 이미 결제 → "영수증 보기" |
+| `issued` | 가게 QR 패널 | 팝업 아님. QR 아래 "손님 휴대폰에 결제 내용이 떴어요. 승인을 기다리는 중 · 지갑 PUP6…Ejfc" |
+| `issued` 뒤 60초(화면이 처음 본 시각부터) 온체인 기록 없음, 주문 유효 | 가게 QR 패널 | "승인했는지 · Devnet(Testnet Mode)인지 · 수수료 SOL 확인" 팝업 (시도마다 한 번, 결제 확인되면 자동 닫힘) |
+| 만든 QR이 `solana:https://`가 아님 | 가게 QR 패널 | "이 QR은 휴대폰에서 열 수 없습니다 … 터널·`PUBLIC_BASE_URL`" 팝업. "PC에서만 시연 (다시 띄우지 않기)"를 누르면 그 화면에서는 다시 안 뜸 (기존 작은 배너는 남김) |
+| 서버 거절(HttpError, `REWARD_UNAVAILABLE` 제외)·프로그램 거절(TxFailure, 취소·`6002`·blockhash 제외)·지갑이 거래를 바꿈 | 관광객 웹 결제 | 같은 팝업 부품 (기존 줄 글자 배너도 그대로) |
+
+**테스트**: `src/web/tests/pay-attempts.test.ts` (새, 13개) — 거절·발급·덮어쓰기(seq·마지막만)·주문 없음·비밀 값(API 키·전체 주소 안 남음)·재시드 삭제·기존 DB에 표 추가, 코드→문구 전수 매핑(`ERROR_CODES` = 문구 키), 숫자 표기, https 아님, 관광객 TxFailure 분기
+
+**확인 (작업대 `APP_PORT=9120`, devnet, `DEMO_SKIP_PRECHECK=false`, 터널 없음)** — 스크린샷 `output/design/shots/` (커밋 안 함, git 제외 폴더)
+- `payblock-qr-not-https.png` — QR 만들기 직후, 포커스가 닫기 버튼으로 이동 확인
+- `payblock-merchant-insufficient-token.png` — Phantom처럼 `POST /api/pay`(관광객 1, 토큰 5,000 < 30,000) → 409 → 가게 팝업 "잔액 5,000원 < 결제 30,000원 (25,000원 부족) · 손님 지갑 47qP…cif5". Esc로 닫은 뒤 폴링 2회 넘게 다시 안 뜸
+- `payblock-tourist-insufficient-token.png` — 같은 주문을 관광객 웹 결제(데모 지갑 관광객 1)로 → 관광객 팝업, 그 시도(seq 2)로 가게 팝업도 다시 뜸
+- `payblock-merchant-expired.png` — 3초 주문 → 410 → "만료 시각 12:4x:xx" + "새 QR 만들기"
+- `payblock-merchant-issued.png` — 2,000원 주문에 관광객 2로 `POST` → 200 → 상태 한 줄
+- `payblock-merchant-not-confirmed.png` — 아무도 서명하지 않음 → 59초 뒤 확인 팝업
+- devnet에 보낸 거래 0건 (`POST /api/pay`는 조립·부분 서명만, 아무도 서명·전송하지 않음). devnet 리셋 안 함. 메인 9100 서버·터널 건드리지 않음 (9120 서버는 끝나고 껐다)
+
+## 못 한 것
+- **Phantom 실기기 확인 안 함** (터널을 켜지 않음 — 지휘자가 쓰는 중). 가게 팝업은 `POST /api/pay`를 직접 불러 Phantom 요청을 흉내 내 확인했다. 휴대폰으로 찍어 409가 났을 때 가게 화면에 팝업이 뜨는지는 촬영 리허설 때 한 번 본다
+- 정상 결제(서명·전송)까지 이어지는 흐름은 이번에 다시 돌리지 않았다 (결제 경로 코드는 안 바뀜, 기존 테스트 17개 통과)
+- 4b 🟡 후속(폴링 순서 보호 등)은 손대지 않음. 다만 팝업은 `seq`로 옛 응답을 무시한다
+
+## 다음 에이전트가 할 일
+1. **Codex**: `/cross-review` — 커밋 `1cea001..6c915e3`. 특히 기록이 결제 응답을 바꾸지 않는지(`recordAttemptSafe`), `safeDetails`가 RPC 주소·전체 지갑 주소를 남기지 않는지, `PayBlockDialog` 접근성(Esc·포커스·`role`), 가게 패널 effect의 `seq` 처리
+2. 지휘자: 오너 허락 뒤 `main` 병합. 병합 뒤 촬영 PC에서 터널 + Phantom으로 잔액 부족 QR을 한 번 찍어 가게 팝업 확인
+3. 디자인 작업자(3c): `git merge main` 뒤 `PayBlockDialog`·`pay-block.css`를 새 디자인 언어로 다듬는다 (`.pb-*` 클래스, `globals.css` 변수 사용)
+
+## 함정·결정
+- [ADR-016](../../spec/decisions/ADR-016_결제시도기록_last_attempt_결제막힘팝업.md). 버린 것: 시도 로그 전부 쌓기(주문당 1줄로 충분), `at`(초)으로만 구분(같은 초 두 번 시도를 놓침 → `seq`), 60초를 서버 시각으로(시계 차이 → 화면이 처음 본 시각)
+- **`DEMO_SKIP_PRECHECK=true`의 "결제 시도 (거절 확인용)"도 `POST /api/pay`를 부르므로 `issued`로 기록된다.** 주문이 `pending`이면 가게 화면에 "승인을 기다리는 중"과 60초 뒤 팝업이 뜰 수 있다 → 거절 장면 촬영 때 가게 화면을 같이 찍지 않거나 팝업을 닫는다 (ADR-016 결과)
+- 터널 없이 `localhost`로만 시연하면 QR을 만들 때마다 https 팝업이 뜬다 → 첫 팝업에서 "PC에서만 시연 (다시 띄우지 않기)" (새로고침하면 다시 뜬다)
+- `last_attempt`는 공개 API에 줄인 지갑 주소·잔액 숫자를 보인다. 데모는 괜찮지만 실서비스는 가게 인증 뒤에만 — **검토 필요**
+- `SCHEMA_VERSION`을 올리면 촬영 DB가 지워진다. 그래서 올리지 않고 `CREATE TABLE IF NOT EXISTS`로 표만 더했다 (테스트로 확인)
+- 스크린샷 도구: 이 PC의 headless Chromium은 `libnss3`·`libnspr4`·`libasound2`가 없고 한글 글꼴이 없다. 설치하지 않고 `apt-get download` + `dpkg -x`로 scratchpad에 풀어 `LD_LIBRARY_PATH`로, 글꼴은 Windows 맑은 고딕을 `FONTCONFIG_FILE`로 붙였다 (다음에 필요하면 같은 방법)
+- 스크린샷 폴더 `output/design`은 3c(claude-brand) 담당 경로지만 git 제외 폴더이고 `payblock-*.png`만 만들었다 (지시서가 정한 위치)
+
+## 확인 방법
+```bash
+cd src/web && bun run typecheck && bun run test && bun run build
+# 기대: tsc 오류 0 · tests 30 pass 0 fail · build 성공
+```
+브라우저 (작업대 포트로):
+```bash
+bash src/web/scripts/run.sh start        # APP_PORT=9120 (.ports.env.local)
+# 1) localhost:9120/merchant?m=merchant-b 에서 30,000원 QR → https 아님 팝업
+# 2) curl -s -X POST localhost:9120/api/pay/<주문번호> -H 'Content-Type: application/json' -d '{"account":"<토큰 모자란 관광객 지갑>"}'
+#    → 409 INSUFFICIENT_TOKEN, 1.5초 안에 가게 화면 팝업
+# 3) GET localhost:9120/api/orders/<주문번호> → "last_attempt": {"seq":1,"kind":"rejected","code":"INSUFFICIENT_TOKEN",...}
+```
