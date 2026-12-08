@@ -5,6 +5,7 @@ import { ORDER_AMOUNT_MAX, ORDER_AMOUNT_MIN, PROGRAM_ID } from "@shared/constant
 import { orderPda, vaultTokenPda } from "@shared/pda";
 import { calcSplit } from "@shared/settlement";
 import type { OrderResponse, OrderView, Receipt, RewardPreview } from "@/lib/types";
+import { getLastAttempt } from "./attempts";
 import { fetchOrderRecord, vaultBalance, type OrderRecordView } from "./chain";
 import { getOnchainConfig, type Ctx } from "./ctx";
 import { nowSec, getSetting, setSetting, tx } from "./db";
@@ -406,7 +407,12 @@ export async function getOrderResponse(ctx: Ctx, orderId: string, base: string, 
     }
     preview = await rewardPreview(ctx, row, wallet);
   }
-  return { order: orderView(ctx, row, base), reward_preview: preview, receipt: await buildReceipt(ctx, row) };
+  return {
+    order: orderView(ctx, row, base),
+    reward_preview: preview,
+    receipt: await buildReceipt(ctx, row),
+    last_attempt: getLastAttempt(ctx.db, row.order_id),
+  };
 }
 
 /** GET /api/orders?merchant_id= (목록은 가볍게 — pending은 동기화하지 않는다) */

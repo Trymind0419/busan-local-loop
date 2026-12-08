@@ -100,6 +100,17 @@ CREATE TABLE IF NOT EXISTS order_attestations (
   CHECK (expect_reward = 0 OR on_course = 1)
 );
 CREATE INDEX IF NOT EXISTS idx_attest_order ON order_attestations (order_id, signed_at);
+CREATE TABLE IF NOT EXISTS order_pay_attempts (
+  order_id  TEXT    PRIMARY KEY REFERENCES orders(order_id) ON DELETE CASCADE,
+  seq       INTEGER NOT NULL CHECK (seq >= 1),
+  kind      TEXT    NOT NULL CHECK (kind IN ('rejected', 'issued')),
+  code      TEXT,
+  message   TEXT    NOT NULL,
+  details   TEXT    NOT NULL DEFAULT '{}',
+  account   TEXT,
+  at        INTEGER NOT NULL,
+  CHECK ((kind = 'rejected') = (code IS NOT NULL))
+);
 CREATE TABLE IF NOT EXISTS settings (
   key         TEXT    PRIMARY KEY,
   value       TEXT    NOT NULL,
@@ -188,7 +199,7 @@ function seed(db: DB, dep: Deployment, addrs: SeedAddresses): void {
     // 동시에 시작한 다른 프로세스가 먼저 채웠을 수 있다 — 쓰기 잠금(BEGIN IMMEDIATE) 안에서 다시 본다.
     if (!needSeed(db, dep)) return;
     // 테이블 이름은 이 고정 목록에서만 넣는다 (사용자 입력은 모두 바인딩 인자).
-    for (const table of ["order_attestations", "orders", "course_selections", "course_stops", "courses", "merchants", "creators"]) {
+    for (const table of ["order_pay_attempts", "order_attestations", "orders","course_selections", "course_stops", "courses", "merchants", "creators"]) {
       db.exec(`DELETE FROM ${table}`);
     }
     const insCreator = db.prepare(

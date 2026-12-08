@@ -65,10 +65,28 @@ export interface Receipt {
   order_record: string;
 }
 
+/** 주문의 마지막 결제 시도 (orders §3.3, ADR-016). 가게 화면이 Phantom 대신 거절 이유를 보여 주는 재료. */
+export interface LastAttempt {
+  /** 이 주문의 시도 번호 (1부터, POST /api/pay가 끝날 때마다 +1). 같은 시도를 두 번 띄우지 않는 기준 */
+  seq: number;
+  /** rejected: 서버가 거절 · issued: 거래를 발급해 지갑에 보냄 */
+  kind: "rejected" | "issued";
+  /** rejected: 오류 코드 · issued: null */
+  code: string | null;
+  message: string;
+  /** rejected: 숫자·참거짓·field만 · issued: {on_course, expect_reward} */
+  details: Record<string, unknown>;
+  /** 서버 기록 시각 (unix 초) */
+  at: number;
+  /** 줄인 지갑 주소 "앞4…뒤4" */
+  account: string | null;
+}
+
 export interface OrderResponse {
   order: OrderView;
   reward_preview: RewardPreview | null;
   receipt: Receipt | null;
+  last_attempt: LastAttempt | null;
 }
 
 export interface PublicConfig {

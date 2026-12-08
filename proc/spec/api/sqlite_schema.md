@@ -123,6 +123,19 @@ CREATE TABLE IF NOT EXISTS order_attestations (
 );
 CREATE INDEX IF NOT EXISTS idx_attest_order ON order_attestations (order_id, signed_at);
 
+-- 2.10 주문별 마지막 결제 시도 (ADR-016, 주문당 1줄 덮어쓰기 — 가게 화면의 결제 막힘 팝업)
+CREATE TABLE IF NOT EXISTS order_pay_attempts (
+  order_id  TEXT    PRIMARY KEY REFERENCES orders(order_id) ON DELETE CASCADE,
+  seq       INTEGER NOT NULL CHECK (seq >= 1),           -- 덮어쓸 때마다 +1
+  kind      TEXT    NOT NULL CHECK (kind IN ('rejected', 'issued')),
+  code      TEXT,                                        -- rejected: 오류 코드, issued: NULL
+  message   TEXT    NOT NULL,                            -- scrub() 뒤 200자 이내
+  details   TEXT    NOT NULL DEFAULT '{}',               -- JSON (숫자·참거짓·field(account·order_id)만, 공개키는 줄임)
+  account   TEXT,                                        -- 줄인 지갑 주소 "앞4…뒤4" (전체 주소를 넣지 않는다)
+  at        INTEGER NOT NULL,
+  CHECK ((kind = 'rejected') = (code IS NOT NULL))
+);
+
 -- 2.8 설정·기준값
 CREATE TABLE IF NOT EXISTS settings (
   key         TEXT    PRIMARY KEY,
@@ -161,7 +174,7 @@ CREATE TABLE IF NOT EXISTS settings (
 ### 3.2 언제 시드하나 (서버 시작 때, 여러 번 해도 같은 결과)
 
 1. 테이블이 없으면 §2 DDL로 만든다.
-2. `settings.cast_epoch`가 없거나 배치 파일의 `cast_epoch`와 **다르면**, 또는 `settings.cluster`가 배치 파일의 `cluster`와 **다르면**: `order_attestations`, `orders`, `course_selections`를 모두 지우고(순서대로), `course_stops`·`courses`·`merchants`·`creators`를 지운 뒤 §3.1을 다시 넣는다. 재촬영 리셋(`3_reset_demo.ts`)으로 가게 A·제작자 지갑이 바뀐 경우가 여기에 해당한다.
+2. `settings.cast_epoch`가 없거나 배치 파일의 `cast_epoch`와 **다르면**, 또는 `settings.cluster`가 배치 파일의 `cluster`와 **다르면**: `order_pay_attempts`, `order_attestations`, `orders`, `course_selections`를 모두 지우고(순서대로), `course_stops`·`courses`·`merchants`·`creators`를 지운 뒤 §3.1을 다시 넣는다. 재촬영 리셋(`3_reset_demo.ts`)으로 가게 A·제작자 지갑이 바뀐 경우가 여기에 해당한다.
 3. 같으면 아무것도 하지 않는다 (주문·서명 기록 유지).
 
 DB를 지우는 것은 안전하다. 결제된 주문은 온체인 `OrderRecord`에 남아 있고, 지워진 `pending` 주문의 QR은 `ORDER_NOT_FOUND`가 된다.
@@ -171,10 +184,10 @@ DB를 지우는 것은 안전하다. 결제된 주문은 온체인 `OrderRecord`
 | API | 읽기 | 쓰기 |
 |---|---|---|
 | `POST /api/orders` | `merchants`, `settings(last_order_id)` | `orders`(INSERT `pending`), `settings(last_order_id)` — **한 트랜잭션** |
-| `GET /api/orders/{id}` | `orders`, `merchants`, `course_selections`(`?wallet=`), `courses`, `course_stops`, `creators`, `order_attestations`(영수증의 `course`) | `orders`(온체인 확인 뒤 `paid`와 영수증 캐시 UPDATE) |
+| `GET /api/orders/{id}` | `orders`, `merchants`, `course_selections`(`?wallet=`), `courses`, `course_stops`, `creators`, `order_attestations`(영수증의 `course`), `order_pay_attempts`(`last_attempt`) | `orders`(온체인 확인 뒤 `paid`와 영수증 캐시 UPDATE) |
 | `GET /api/orders?merchant_id=` | `orders`, `merchants` | — |
 | `GET /api/pay/{id}` | `orders`, `merchants` | — |
-| `POST /api/pay/{id}` | `orders`, `merchants`, `course_selections`, `courses`, `course_stops`, `creators` | `order_attestations`(INSERT) |
+| `POST /api/pay/{id}` | `orders`, `merchants`, `course_selections`, `courses`, `course_stops`, `creators` | `order_attestations`(INSERT), `order_pay_attempts`(UPSERT — 발급·거절 모두, ADR-016) |
 | `PUT /api/tourist/course` | `courses` | `course_selections`(UPSERT) |
 | `GET /api/tourist/course` | `course_selections` | — |
 | `GET /api/courses` | `courses`, `course_stops`, `merchants`, `creators` | — |

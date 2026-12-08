@@ -3,13 +3,16 @@
 // 실시간 결제 결과(스플릿 영수증), 성과 리포트(온체인 신규/재방문).
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Transaction } from "@solana/web3.js";
 import { TopBar } from "@/components/TopBar";
 import { WalletBar } from "@/components/WalletBar";
 import { useAppConfig, useSigner, type Signer } from "@/components/Providers";
 import { QrCode } from "@/components/QrCode";
 import { SplitReceiptCard } from "@/components/SplitReceiptCard";
+import { PayBlockDialog, type PayBlockAction } from "@/components/PayBlockDialog";
+import { attemptCopy, insecureQrCopy, issuedTimeoutCopy, type BlockCopy } from "@/lib/payBlock";
+import { applyResponse, markTimeoutShown, newWatch, statusOf, timeoutDue, timeoutValid, viewOf, type OrderWatch } from "@/lib/payWatch";
 import type { Dashboard, MerchantListItem, OrderResponse, OrderView } from "@/lib/types";
 import { api, b64ToBytes, fmtTime, num, short, won } from "@/lib/client/util";
 import { usePolling, useNow } from "@/lib/client/hooks";
@@ -322,14 +325,28 @@ function OrderPanel({ merchantId, hasVault, onPaid }: { merchantId: string; hasV
   const [tamperBusy, setTamperBusy] = useState(false);
   const now = useNow();
   const poll = usePolling<OrderResponse>(order ? `/api/orders/${order.order_id}` : null, 1500);
-  const live = poll.data?.order.order_id === order?.order_id ? poll.data : null;
-  const status = live?.order.status ?? order?.status;
-  const receipt = live?.receipt ?? null;
+
+  // ── 주문 지켜보기 (lib/payWatch.ts, Codex 4f): 한 번 paid면 영수증 고정, 시도는 seq로, 60초 팝업은 (주문, seq)에 묶는다 ──
+  const [watch, setWatchState] = useState<OrderWatch | null>(null);
+  const watchRef = useRef<OrderWatch | null>(null);
+  const setWatch = (w: OrderWatch | null) => {
+    watchRef.current = w;
+    setWatchState(w);
+  };
+  const view = viewOf(watch);
+  const status = statusOf(watch, now) ?? order?.status;
+  const receipt = view?.receipt ?? null;
+  const issued = watch?.issued ?? null;
+
+  // ── 결제 막힘 팝업 (ADR-016). seq: 그 팝업을 만든 시도 번호 (rejected·timeout) ──
+  const [block, setBlock] = useState<{ copy: BlockCopy; kind: "rejected" | "timeout" | "insecure"; code: string | null; seq?: number } | null>(null);
+  const [pcOnly, setPcOnly] = useState(false); // "PC에서만 시연" — 이 화면에서는 https 아님 팝업을 다시 띄우지 않는다
 
   useEffect(() => {
     setOrder(null);
     setErr(null);
     setTamper(null);
+    setBlock(null);
   }, [merchantId]);
   useEffect(() => {
     if (config) setTtl(config.order_ttl.default);
@@ -339,14 +356,52 @@ function OrderPanel({ merchantId, hasVault, onPaid }: { merchantId: string; hasV
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [status]);
 
+  // 주문이 바뀌면 새로 지켜본다 (아래 폴링 반영 effect보다 먼저 둔다).
+  useEffect(() => {
+    setWatch(order ? newWatch(order.order_id) : null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [order?.order_id]);
+
+  // 폴링 응답 반영. 새 시도(seq 증가)면 이전 시도의 팝업(거절·60초)을 닫고, 거절이면 새 팝업을 띄운다.
+  useEffect(() => {
+    const r = poll.data;
+    const w = watchRef.current;
+    if (!r || !w) return;
+    const { watch: next, events } = applyResponse(w, r, Math.floor(Date.now() / 1000));
+    if (next === w) return;
+    setWatch(next);
+    for (const { attempt: a } of events) {
+      const c = a.kind === "rejected" ? attemptCopy(a) : null;
+      if (c) setBlock({ copy: c, kind: "rejected", code: a.code, seq: a.seq });
+      else setBlock((b) => (b?.kind === "rejected" || b?.kind === "timeout" ? null : b));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [poll.data]);
+
+  // 60초 확인 팝업: 열린 팝업이 더는 맞지 않으면(새 시도·결제 완료·만료) 닫고, 최신 issued 시도가 60초를 넘겼으면 한 번 띄운다.
+  useEffect(() => {
+    const w = watchRef.current;
+    setBlock((b) => (b?.kind === "timeout" && !timeoutValid(w, b.seq ?? -1, now) ? null : b));
+    const due = timeoutDue(w, now);
+    if (due !== null && w) {
+      setWatch(markTimeoutShown(w, due));
+      setBlock({ copy: issuedTimeoutCopy(), kind: "timeout", code: null, seq: due });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [now, watch]);
+
   async function create() {
     setBusy(true);
     setErr(null);
     setTamper(null);
+    setBlock(null);
     try {
       const r = await api<{ order: OrderView }>("/api/orders", { method: "POST", json: { merchant_id: merchantId, amount, ttl_seconds: ttl } });
       setOrder(r.order);
       setTab("solana");
+      if (!r.order.solana_pay_url.startsWith("solana:https://") && !pcOnly) {
+        setBlock({ copy: insecureQrCopy(r.order.solana_pay_url), kind: "insecure", code: null });
+      }
     } catch (e) {
       setErr((e as Error).message);
     } finally {
@@ -370,6 +425,46 @@ function OrderPanel({ merchantId, hasVault, onPaid }: { merchantId: string; hasV
   const ttlTest = config?.order_ttl.test ?? 3;
   const ttlDefault = config?.order_ttl.default ?? 300;
   const solanaHttps = order?.solana_pay_url.startsWith("solana:https://");
+  const waitingIssued = Boolean(issued && status === "pending" && remain > 0);
+
+  const blockActions: PayBlockAction[] = [];
+  if (block?.kind === "insecure") {
+    blockActions.push({
+      label: "PC에서만 시연 (다시 띄우지 않기)",
+      testId: "pay-block-pc-only",
+      onClick: () => {
+        setPcOnly(true);
+        setBlock(null);
+      },
+    });
+  } else if (block?.code === "ORDER_EXPIRED") {
+    blockActions.push({
+      label: "새 QR 만들기",
+      testId: "pay-block-new-qr",
+      onClick: () => {
+        setBlock(null);
+        void create();
+      },
+    });
+  } else if (block?.code === "REWARD_UNAVAILABLE" && status === "pending") {
+    blockActions.push({
+      label: "웹 결제 QR 보기",
+      testId: "pay-block-web-qr",
+      onClick: () => {
+        setTab("web");
+        setBlock(null);
+      },
+    });
+  } else if (block?.code === "ORDER_ALREADY_PAID" && receipt) {
+    blockActions.push({
+      label: "영수증 보기",
+      testId: "pay-block-receipt",
+      onClick: () => {
+        setBlock(null);
+        document.querySelector('[data-testid="qr-area"]')?.scrollIntoView({ behavior: "smooth", block: "center" });
+      },
+    });
+  }
 
   return (
     <section className="card" data-testid="order-panel">
@@ -453,13 +548,23 @@ function OrderPanel({ merchantId, hasVault, onPaid }: { merchantId: string; hasV
                   </a>
                 </div>
               )}
-              <div className="muted small">
-                {status === "pending" && remain > 0 ? (
-                  <>
-                    <span className="spin" /> 결제를 기다리는 중 — 온체인 주문 기록이 생기면 바로 영수증이 뜹니다
-                  </>
-                ) : null}
-              </div>
+              {waitingIssued ? (
+                <div className="pb-status" role="status" data-testid="pay-issued-status">
+                  <span className="spin" />
+                  <span>
+                    손님 휴대폰에 결제 내용이 떴어요. 승인을 기다리는 중
+                    {issued?.account ? <span className="pb-status-sub"> · 지갑 {issued.account}</span> : null}
+                  </span>
+                </div>
+              ) : (
+                <div className="muted small">
+                  {status === "pending" && remain > 0 ? (
+                    <>
+                      <span className="spin" /> 결제를 기다리는 중 — 온체인 주문 기록이 생기면 바로 영수증이 뜹니다
+                    </>
+                  ) : null}
+                </div>
+              )}
               {config?.demo_sign && status === "pending" && remain > 0 && (
                 <div className="row">
                   <button className="btn ghost small" onClick={tamperTry} disabled={tamperBusy} data-testid="tamper-btn">
@@ -477,6 +582,12 @@ function OrderPanel({ merchantId, hasVault, onPaid }: { merchantId: string; hasV
           {status === "paid" && !receipt && <div className="muted">영수증 불러오는 중…</div>}
         </div>
       )}
+      <PayBlockDialog
+        copy={block?.copy ?? null}
+        onClose={() => setBlock(null)}
+        actions={blockActions}
+        fallbackFocus={() => document.querySelector<HTMLElement>('[data-testid="create-order-btn"]')}
+      />
     </section>
   );
 }
