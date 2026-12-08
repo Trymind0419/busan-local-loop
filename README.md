@@ -1,94 +1,101 @@
-# SPARK 하네스 템플릿
+# 로컬 루프 (Local Loop)
 
-AI 에이전트(Claude Code · Codex CLI · Gemini CLI/Antigravity 2.0·Antigravity CLI)와 함께 사용하는 **컨텍스트 엔지니어링 하네스 템플릿**입니다. Windows·macOS·Linux에서 웹·모바일(React Native)·데스크탑(Electron)·데이터처리(Node/Python)·라이브러리 등 **프로젝트 유형에 무관하게** 사용합니다.
+관광객이 코스를 따라 가게에서 QR로 결제하면, 가게가 미리 맡긴 광고비 예산에서 결제액의 10%가 **코스 제작자 40% · 관광객 포인트 20% · 플랫폼 40%** 로 나뉩니다. 가게는 결제액을 전액 받습니다. 가게 입금, 광고비 차감, 세 몫 배분이 **솔라나 거래 하나**에서 함께 성공하거나 함께 실패합니다.
 
-## 구조
+- **부산 블록체인 해커톤 2026** (솔라나 재단 × DB증권) 출전작
+- 트랙: **Solana Venture** · 지역: **부산** (데모 코스: 광안리 로컬 오션뷰 코스)
+- 네트워크: **Solana devnet** (메인넷 운영과 실제 원화 충전은 범위 밖)
+
+## 왜 필요한가
+
+- 가게는 손님이 오든 안 오든 광고비를 먼저 냅니다. 숙박앱 입점 업체는 광고비로 월평균 199만 원을 쓰고, 그중 75%가 노출광고입니다 ([서플, 2026-09-15](https://supple.kr/news/cmu2382xn00a338t2lk0hjc04)).
+- 좋은 코스를 만든 사람(여행자, 크리에이터, 현지 주민)은 그 코스가 만든 매장 매출에서 보상을 받을 방법이 없습니다.
+- 가게, 제작자, 관광객은 서로 모르는 사이라서, 플랫폼 한 곳이 보고하는 정산 내역과 보관 자금을 그대로 믿기 어렵습니다.
+
+로컬 루프는 광고비를 **실제 결제가 일어났을 때만** 빠지게 바꿉니다. 이 사실은 누구나 탐색기에서 확인할 수 있습니다.
+
+## 어떻게 동작하나
+
+1. 가게가 광고비 예산을 **금고**(프로그램 계정)에 맡깁니다. 남은 예산은 가게 지갑만 꺼낼 수 있고, 플랫폼 키로 꺼내려 하면 프로그램이 거절합니다.
+2. 관광객이 코스를 고르고 가게의 주문 QR을 찍습니다. 지갑 화면에 가게, 금액, 예상 보상이 나옵니다. QR은 Solana Pay transaction request 방식입니다.
+3. 승인하면 `pay` 명령 하나가 아래를 모두 처리합니다.
+   - 가게 입금
+   - 금고 차감
+   - 제작자 · 관광객 · 플랫폼 배분
+   - 가게 × 지갑별 방문 횟수 기록 (신규·재방문)
+   - 주문 완료 처리
+4. 같은 QR로 다시 결제하거나, 만료된 주문을 결제하거나, 금액을 바꾼 거래를 보내면 프로그램이 거절합니다.
+
+예: 30,000원 결제 → 가게 30,000 전액 입금, 금고에서 광고비 3,000 차감 → 제작자 1,200 · 관광객 포인트 600 · 플랫폼 1,200
+
+## 왜 솔라나인가
+
+- **소액 분배**: 5,000원 결제의 광고비 500원을 200 · 100 · 200으로 나눠도, 수수료가 서명당 5,000 lamports로 고정이라 부담이 없습니다.
+- **빠른 확정**: 매장 결제에 필요한 1초 안팎의 확정 속도.
+- **Solana Pay**: QR 한 번에 결제와 정산을 한 거래로 조립할 수 있습니다.
+
+## devnet 배포
+
+| 항목 | 주소 |
+|---|---|
+| 프로그램 `ad_vault` | [`AM1eBKjrPemS5bfFmHWBaRe7NrUxZVbAQn4rfJSW4YzA`](https://explorer.solana.com/address/AM1eBKjrPemS5bfFmHWBaRe7NrUxZVbAQn4rfJSW4YzA?cluster=devnet) |
+| 결제 토큰 (Token-2022, 소수점 0자리, 시험용) | [`6bLEWhifWMSi8ahAJiwrD1vwmCUVsGbJM8o5HqRFWjZp`](https://explorer.solana.com/address/6bLEWhifWMSi8ahAJiwrD1vwmCUVsGbJM8o5HqRFWjZp?cluster=devnet) |
+| 설정 계정 `Config` | [`CUuemSiQRWdZbuG73h6q3Tuqy1qvV8VxySSgHSDBmwcB`](https://explorer.solana.com/address/CUuemSiQRWdZbuG73h6q3Tuqy1qvV8VxySSgHSDBmwcB?cluster=devnet) |
+
+가게, 관광객, 제작자 지갑 주소는 [`src/shared/deployments/devnet.json`](src/shared/deployments/devnet.json)에 있습니다. 시연 출연진은 리셋할 때마다 바뀝니다.
+
+## 화면
+
+| 경로 | 내용 |
+|---|---|
+| `/` | 소개 홈페이지 |
+| `/tourist` | 관광객: 코스 고르기, 지갑 잔액, 포인트 |
+| `/tourist/pay/[orderId]` | 관광객 웹 결제 (QR 대신 쓰는 경로) |
+| `/merchant` | 가게: 금고 예치·인출, 주문 QR, 결제·광고비 성과 리포트 |
+| `/creator` | 코스 제작자: 코스별 결제 건수와 예정 수익 |
+
+결제가 막히면(잔액 부족, 주문 만료, 연결 실패 등) 가게 화면과 결제 화면에 이유와 해결 방법을 팝업으로 보여 줍니다. Phantom은 서버가 거절한 이유를 표시하지 않기 때문입니다.
+
+## 폴더
 
 ```
-project/
-├── input/       # 입력·참고 데이터
-├── proc/        # 명령 처리 규칙 (SPARK: Spec, Plan, Archive, Research, Knowhow)
-│   ├── spec/        # 설계 명세
-│   ├── plan/        # 작업 계획
-│   ├── archive/     # 비활성 문서
-│   ├── research/    # 조사·분석 결과
-│   └── knowhow/     # 재사용 프롬프트
-├── output/      # 출력 데이터
-├── data/        # SQLite·개발용 영구 데이터
-└── src/         # 소스 코드
+src/
+├── anchor/     # 온체인 프로그램 (Anchor 1.1.2, Rust)
+├── shared/     # 프로그램과 웹이 같이 쓰는 코드: IDL, PDA, 정산 계산, 거래 조립, 배포 주소
+├── scripts/    # 토큰 발행, 온체인 시드, 시연 리셋, 로컬넷
+├── tests/      # 프로그램 테스트 (단위 + Surfpool 시나리오)
+└── web/        # Next.js 16 데모 웹 (API, SQLite, 화면)
+proc/
+├── spec/       # 명세: PRD, 결정 기록(ADR), 온체인·API 설계, 화면
+├── plan/       # 작업 계획과 단계별 지시서
+├── research/   # 시장·기술 조사
+└── state/      # 진행 현황과 단계별 인수인계·검수 기록
 ```
 
-## 사용법
+## 실행
 
-1. 이 템플릿을 복사하여 새 프로젝트를 시작합니다.
-2. 참고자료 또는 입력데이터가 있는 경우 `input/`에 넣고, AI에게 작업을 요청합니다.
-3. AI는 `proc/spec/`에 명세를, `proc/plan/`에 계획을, `proc/research/`에 사전 조사를 작성하며 개발을 진행합니다.
-4. 결과물이 있는 경우 `output/`에 저장하고, 소스코드는 `src/`에 생성됩니다.
-5. AI가 적절한 skill을 호출하여 작업을 진행합니다.
+필요한 것: Node 24, Bun, Solana CLI, (프로그램을 빌드하려면) Anchor 1.1.2 · Surfpool
 
-`input/`, `output/`, `data/`는 `.gitkeep`으로 폴더 구조만 Git에 포함하고 실제 내용은 추적하지 않습니다.
+```bash
+cp .env.example .env          # devnet이면 DEVNET_RPC_URL에 자신의 RPC 주소
+cd src && bun install && cd web && bun install && cd ../..
 
-## 멀티 에이전트 지원
+# 테스트
+cd src/web && bun run typecheck && bun run test
 
-Codex·Gemini 는 공용 위치 `.agents/skills/` 를, Claude 는 `.claude/skills/` 를 사용합니다 (Claude 는 `.agents/` 를 읽지 않음). 스킬 변경 시 두 위치를 동기화하세요.
+# 데모 웹 (http://127.0.0.1:9100)
+SOLANA_CLUSTER=devnet bash src/web/scripts/run.sh dev
+```
 
-| 플랫폼 | 스킬 위치 | 진입 문서 | 프롬프트 로깅 훅 |
-|--------|-----------|-----------|------------------|
-| Claude Code | `.claude/skills/<name>/SKILL.md` | `CLAUDE.md` | `.claude/settings.json` |
-| Codex CLI | `.agents/skills/<name>/SKILL.md` | `AGENTS.md` | `.codex/config.toml` |
-| Gemini CLI / Antigravity 2.0·CLI | `.agents/skills/<name>/SKILL.md` | `AGENTS.md` ¹ | `.gemini/settings.json` |
+- 지갑 키(`.keys/`)와 `.env`는 저장소에 없습니다. 로컬넷에서 처음부터 다시 만드는 순서(키 → 토큰 발행 → 온체인 시드 → 웹)는 [온체인 설계 §8 · §11](proc/spec/architecture/onchain_program.md)에 있습니다.
+- 휴대폰 지갑으로 QR을 찍으려면 https 주소가 필요합니다. `bash src/web/scripts/tunnel.sh`로 터널을 열고, 그 주소를 `PUBLIC_BASE_URL`에 넣어 웹을 켭니다.
 
-¹ Gemini 는 기본적으로 `GEMINI.md` 를 읽으므로, `AGENTS.md` 를 읽도록 `.gemini/settings.json` 의 `context.fileName` 에 지정해 두었습니다.
+## 문서
 
-## 주요 스킬
+- 해커톤 PRD: [proc/spec/prd_hackathon.md](proc/spec/prd_hackathon.md)
+- 제품 정의 · 사업 모델: [product.md](proc/spec/product.md) · [business_model.md](proc/spec/business_model.md)
+- 온체인 설계: [onchain_program.md](proc/spec/architecture/onchain_program.md) · API: [proc/spec/api/](proc/spec/api/README.md)
+- 결정 기록: [proc/spec/decisions/](proc/spec/decisions/)
+- 개발 방식: 여러 AI 에이전트가 초안 → 설계 → 개발 → 교차 검수 순서로 나눠 작업했습니다 ([agent_workflow.md](proc/spec/work-rules/agent_workflow.md), 검수 기록은 [proc/state/handoffs/](proc/state/handoffs/)). 작업 틀은 [SPARK 하네스](docs/SPARK_harness.md)입니다.
 
-| 명령 | 설명 |
-|------|------|
-| `/create-spec` | 명세(Spec) 작성 — `proc/spec/`에 항목별 문서 생성 |
-| `/update-plan` | 작업 계획 생성·업데이트 — `proc/plan/` |
-| `/update-spec` | 명세·업무규칙 업데이트 — FSD/rules/architecture/nfr/user-flow/api/work-rules/decisions 카테고리, ADR 지원 |
-| `/update-research` | 사전 조사·연구 문서 작성 — `proc/research/`, 방안 비교 + 권장안 + 레이어별 구현 제안 |
-
-# 활용 방안
-
-## 개발 흐름 (유형 공통)
-
-1. 이 템플릿을 복사하고, 샘플 `input/` 콘텐츠가 있으면 비웁니다.
-2. 만들 프로젝트 유형을 정하고, 필요하면 아래 "프로젝트 유형별 초기화"로 소스 베이스를 생성합니다.
-3. `input/` 에 참고 자료를 넣고 AI에게 작업을 요청합니다.
-4. AI가 `proc/` 에 명세·계획·리서치를 작성하며 `src/` 에 소스를 만들고, 결과물은 `output/` 에 저장합니다.
-
-## 프로젝트 유형별 초기화
-
-템플릿(SPARK `proc/` + IPO 폴더 + AI 에이전트 설정 `.claude`/`.gemini`/`.codex`)은 유형과 무관하게 동일합니다. **소스 베이스만** 유형에 맞게 생성하세요. 문서·CLI·라이브러리처럼 별도 초기화가 필요 없으면 건너뜁니다.
-
-| 유형 | 초기화 명령 (예시) |
-|------|--------------------|
-| 웹 (Vite + React + TS) | `npm create vite@latest . -- --template react-ts` |
-| 데이터처리 — Node.js(JS/TS) | `npm init -y` |
-| 데이터처리 — Python | `uv init` |
-| 모바일 — React Native | `npx @react-native-community/cli init .` |
-| 데스크탑 — Electron | `npm create @quick-start/electron@latest` |
-| 비앱 · 문서 · 라이브러리 | 별도 초기화 없이 `src/` 에 바로 작성 |
-
-> 스택은 강제하지 않습니다. 위는 예시일 뿐, 프로젝트에 맞는 런타임·프레임워크·도구를 자유롭게 선택하세요.
-
-이후 IPO(Input/Process/Output) 폴더 구조, SPARK(Spec/Plan/Archive/Research/Knowhow) 구조, 공용 스킬(`.agents/skills/`), AI 에이전트 설정(`.claude/` + `CLAUDE.md`, `.codex/` + `AGENTS.md`, `.gemini/` + `AGENTS.md`)을 그대로 둔 채 작업을 시작합니다.
-
-## 로깅 훅 (3개 에이전트 공통)
-
-유저가 프롬프트를 입력할 때마다 `proc/archive/prompts/YYYY-MM-DD.md` 에 자동 기록되어 AI와의 대화 이력을 아카이브에 보존합니다.
-
-| 에이전트 | 설정 파일 | 이벤트 |
-|----------|-----------|--------|
-| Claude Code | `.claude/settings.json` | `UserPromptSubmit` |
-| Codex CLI | `.codex/config.toml` | `UserPromptSubmit` |
-| Gemini CLI / Antigravity 2.0·CLI | `.gemini/settings.json` | `BeforeAgent` |
-
-세 에이전트 모두 공용 Python 스크립트 하나(`.agents/hooks/log_user_input.py`)를 `uv run --python 3.14` 로 실행합니다 (표준 라이브러리만 사용, Python 3.10 이상 호환). 자세한 내용은 [`.agents/hooks/README.md`](.agents/hooks/README.md) 참고.
-
-# Author
-ins@doflab.com
-
-# License
-MIT License
+> 규제·법률(선불·포인트·정산 구조)은 검토 필요 항목입니다. 이 저장소의 토큰은 devnet 시험용이며 실제 가치가 없습니다.
