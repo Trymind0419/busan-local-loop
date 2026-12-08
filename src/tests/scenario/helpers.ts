@@ -79,6 +79,12 @@ export interface PayOpts {
   authorityOverride?: PublicKey;
   merchant?: PublicKey;
   merchantReceiveToken?: PublicKey;
+  /** 제작자 지갑 (기본 시드의 creator). 3012 시험에서 등록 안 된 지갑을 준다. */
+  creator?: PublicKey;
+  /** 서명 전에 명령을 고친다 (계정 바꿔치기·서명자 표시 빼기 시험). */
+  mutate?: (ix: TransactionInstruction) => void;
+  /** 공동 서명을 하지 않는다 (mutate로 platform_signer의 서명자 표시를 뺀 경우). */
+  noCosign?: boolean;
 }
 
 /** 서명 끝난 pay 거래를 만든다 (platform 부분 서명 → 관광객 서명). */
@@ -96,12 +102,13 @@ export async function buildSignedPay(w: World, o: PayOpts): Promise<{ tx: Transa
     tourist: o.tourist.publicKey,
     merchant,
     merchantReceiveToken: o.merchantReceiveToken ?? paymentAta(merchant, w.mint),
-    creator: w.keys.creator.publicKey,
+    creator: o.creator ?? w.keys.creator.publicKey,
     config: { ...w.config, authority: o.authorityOverride ?? w.config.authority },
   };
   const { blockhash } = await w.connection.getLatestBlockhash("confirmed");
   const tx = await buildPayTransaction(params, blockhash);
-  tx.partialSign(o.cosigner ?? w.keys.platform);
+  o.mutate?.(tx.instructions[0]);
+  if (!o.noCosign) tx.partialSign(o.cosigner ?? w.keys.platform);
   tx.partialSign(o.tourist);
   return { tx, orderId, expiresAt };
 }
@@ -150,6 +157,60 @@ export function hasProgramError(text: string, name: keyof typeof ERROR_NAME_TO_C
     text.toLowerCase().includes(`0x${code.toString(16)}`) ||
     text.includes(`"Custom":${code}`)
   );
+}
+
+/**
+ * Anchor 공통 오류(2xxx·3xxx·4xxx)가 거절 문구에 있는가.
+ * account를 주면 로그의 `caused by account: <이름>`까지 맞아야 한다 (어느 계정에서 막혔는지).
+ */
+export function hasAnchorError(text: string, name: string, code: number, account?: string): boolean {
+  const hit =
+    text.includes(`Error Code: ${name}`) ||
+    text.includes(`Error Number: ${code}`) ||
+    text.includes(`"Custom":${code}`) ||
+    text.toLowerCase().includes(`custom program error: 0x${code.toString(16)}`);
+  // 로그 형식: "AnchorError caused by account: merchant. Error Code: …" — 마침표까지 맞춰 merchant_vault 같은 앞부분 겹침을 막는다
+  return hit && (account === undefined || text.includes(`caused by account: ${account}.`));
+}
+
+/** 거절 문구에서 오류를 설명하는 첫 줄 (테스트 출력에 증거로 남긴다). */
+export function errorLine(text: string): string {
+  return (
+    text.split("\n").find((l) => /AnchorError|insufficient (funds|lamports)/i.test(l))?.trim() ??
+    text.split("\n")[0].slice(0, 200)
+  );
+}
+
+/** 로그에서 처음 실패한 프로그램 주소 (§5.1: Custom(n)은 숫자만 보고 판단하지 않는다). */
+export function firstFailedProgram(text: string): string | null {
+  return text.match(/Program (\w+) failed: /)?.[1] ?? null;
+}
+
+/** 명령의 계정 자리 하나를 다른 주소로 바꾼다 (서명자·쓰기 표시는 그대로). */
+export function swapAccount(ix: TransactionInstruction, from: PublicKey, to: PublicKey): void {
+  const meta = ix.keys.find((k) => k.pubkey.equals(from));
+  if (!meta) throw new Error(`명령에 ${from.toBase58()} 계정이 없다`);
+  meta.pubkey = to;
+}
+
+/** 명령에서 그 계정의 서명자 표시를 뺀다 (서명 없이 보내는 거래). */
+export function dropSigner(ix: TransactionInstruction, key: PublicKey): void {
+  const meta = ix.keys.find((k) => k.pubkey.equals(key));
+  if (!meta) throw new Error(`명령에 ${key.toBase58()} 계정이 없다`);
+  meta.isSigner = false;
+}
+
+/** Surfpool 치트코드 (localnet 전용 — 계정 쓰기·프로그램 복제). */
+export async function surfnet<T = unknown>(w: World, method: string, params: unknown[]): Promise<T> {
+  if (w.env.cluster !== "localnet") throw new Error("Surfpool 치트코드는 localnet에서만 쓴다");
+  const res = await fetch(w.env.rpcUrl, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
+  });
+  const body = (await res.json()) as { result?: T; error?: { message: string } };
+  if (body.error) throw new Error(`${method}: ${body.error.message}`);
+  return body.result as T;
 }
 
 export async function computeUnits(w: World, sig: string): Promise<number | null> {
