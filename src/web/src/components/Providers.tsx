@@ -31,7 +31,8 @@ export function Providers({ children }: { children: React.ReactNode }) {
     api<PublicConfig>("/api/config")
       .then((c) => {
         setConfig(c);
-        if (c.demo_mode) {
+        // 데모 서명 보조는 촬영 PC(localhost) 화면에서만 (ADR-015). 터널로 연 화면에는 데모 지갑을 띄우지 않는다.
+        if (c.demo_sign) {
           api<{ wallets: DemoWallet[] }>("/api/demo/wallets")
             .then((r) => setDemoWallets(r.wallets))
             .catch(() => setDemoWallets([]));
@@ -94,7 +95,7 @@ export function useSigner(role: "tourist" | "merchant") {
     [role],
   );
 
-  const demo = config?.demo_mode ? demoWallets.find((d) => d.key === demoKey && d.role === role) : undefined;
+  const demo = config?.demo_sign ? demoWallets.find((d) => d.key === demoKey && d.role === role) : undefined;
 
   const signer: Signer | null = useMemo(() => {
     if (demo) {
@@ -144,7 +145,7 @@ export function useSigner(role: "tourist" | "merchant") {
     signer,
     demoKey: demo ? demoKey : null,
     setDemoKey,
-    demoChoices: config?.demo_mode ? demoWallets.filter((d) => d.role === role) : [],
+    demoChoices: config?.demo_sign ? demoWallets.filter((d) => d.role === role) : [],
     walletConnected: wallet.connected,
   };
 }

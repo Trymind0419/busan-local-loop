@@ -101,6 +101,8 @@ function VaultPanel(props: {
   const [tx, setTx] = useState<TxState>(null);
   const [attempt, setAttempt] = useState<{
     rejected: boolean;
+    /** 6006 Unauthorized이고 전후 금고 잔액이 같을 때만 true (시연 5 통과) */
+    verified: boolean;
     program_error: { code: number; name: string } | null;
     log_line: string | null;
     vault_balance_before: number;
@@ -264,7 +266,7 @@ function VaultPanel(props: {
         )}
       </div>
 
-      {config?.demo_mode && (
+      {config?.demo_sign && (
         <div className="stack" style={{ marginTop: 14, borderTop: "1px dashed var(--line)", paddingTop: 12 }}>
           <div className="spread">
             <div>
@@ -276,19 +278,28 @@ function VaultPanel(props: {
             </button>
           </div>
           {attempt &&
-            (attempt.rejected ? (
+            (attempt.verified ? (
               <div className="banner ok" data-testid="platform-withdraw-result">
                 거절됨 — {attempt.program_error ? `${attempt.program_error.code} ${attempt.program_error.name}` : "프로그램 거절"} · 금고{" "}
                 {won(attempt.vault_balance_before)} → {won(attempt.vault_balance_after)} (그대로)
                 {attempt.log_line && <span className="small">{attempt.log_line}</span>}
               </div>
+            ) : attempt.rejected ? (
+              <div className="banner warn" data-testid="platform-withdraw-result">
+                확인 실패 — 거래는 실패했지만 6006 Unauthorized와 금고 잔액 그대로를 함께 확인하지 못했습니다. 다시 시도해 주세요.
+                <span className="small">
+                  {attempt.program_error ? `오류 ${attempt.program_error.code} ${attempt.program_error.name} · ` : ""}금고 {won(attempt.vault_balance_before)} →{" "}
+                  {won(attempt.vault_balance_after)}
+                  {attempt.log_line ? ` · ${attempt.log_line}` : ""}
+                </span>
+              </div>
             ) : (
-              <div className="banner bad">경고: 플랫폼 키 인출이 거절되지 않았습니다 (일어나면 안 되는 일)</div>
+              <div className="banner bad" data-testid="platform-withdraw-result">경고: 플랫폼 키 인출이 거절되지 않았습니다 (일어나면 안 되는 일)</div>
             ))}
           {platform && (
             <div className="muted small" data-testid="platform-share">
               플랫폼 누적 몫 {won(platform.cumulative_share)}
-              {attempt ? " — 인출 시도 뒤에도 그대로" : ""}
+              {attempt?.verified ? " — 인출 시도 뒤에도 그대로" : ""}
             </div>
           )}
         </div>
@@ -449,7 +460,7 @@ function OrderPanel({ merchantId, hasVault, onPaid }: { merchantId: string; hasV
                   </>
                 ) : null}
               </div>
-              {config?.demo_mode && status === "pending" && remain > 0 && (
+              {config?.demo_sign && status === "pending" && remain > 0 && (
                 <div className="row">
                   <button className="btn ghost small" onClick={tamperTry} disabled={tamperBusy} data-testid="tamper-btn">
                     {tamperBusy ? <span className="spin" /> : null} 변조 거절 확인 (금액을 바꾼 거래 보내기)

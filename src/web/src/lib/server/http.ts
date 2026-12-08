@@ -132,10 +132,21 @@ function isLoopbackIp(ip: string): boolean {
 }
 
 /**
- * 같은 PC(loopback)에서 온 요청인가 (ADR-015 #1). 터널(cloudflared)을 거친 요청은 Cloudflare 헤더가 붙고
- * Host가 터널 주소라 false다. 데모 키로 서명·전송하는 API는 이 검사를 통과해야 한다.
+ * 서버가 루프백 주소에만 바인딩되었는가. run.sh가 `APP_HOST`(기본 127.0.0.1)를 내보내고 그 주소로 `next -H`를 켠다.
+ * 0.0.0.0 등으로 켜면 같은 망의 기기가 Host 헤더를 꾸며 들어올 수 있으므로 데모 서명을 아예 끈다.
+ * run.sh를 거치지 않고 켠 서버(APP_HOST 없음)도 끈다.
+ */
+export function boundToLoopback(): boolean {
+  return LOOPBACK_HOSTS.has((process.env.APP_HOST ?? "").trim().toLowerCase());
+}
+
+/**
+ * 같은 PC(loopback)에서 온 요청인가 (ADR-015 #1). 1차 경계는 TCP 리스너다: 서버가 127.0.0.1에만 바인딩되어
+ * 같은 PC의 프로세스(브라우저·cloudflared)만 연결할 수 있다. 그중 터널(cloudflared)을 거친 요청은 Cloudflare 헤더가
+ * 붙고 Host가 터널 주소라 false다. 데모 키로 서명·전송하는 API는 이 검사를 통과해야 한다.
  */
 export function isLoopbackRequest(req: Request): boolean {
+  if (!boundToLoopback()) return false;
   const h = req.headers;
   if (h.get("cf-connecting-ip") || h.get("cf-ray") || h.get("cdn-loop")) return false;
   const hosts = [h.get("host"), h.get("x-forwarded-host")].filter((x): x is string => Boolean(x));

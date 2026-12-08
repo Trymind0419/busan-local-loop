@@ -17,4 +17,4 @@ if [ -z "$BIN" ] || [ ! -x "$BIN" ]; then
   exit 1
 fi
 # WSL에서는 QUIC(UDP)이 막혀 연결이 안 된다 (3a의 TPU 전송과 같은 증상) → http2로 고정.
-exec "$BIN" tunnel --no-autoupdate --protocol http2 --url "http://localhost:$APP_PORT"
+exec "$BIN" tunnel --no-autoupdate --protocol http2 --url "http://127.0.0.1:$APP_PORT"

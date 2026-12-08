@@ -2,13 +2,15 @@
   "name": "web",
   "private": true,
   "version": "0.1.0",
+  "type": "module",
   "description": "참여형 경제 데모 웹 (3b) — 가게·관광객·제작자 화면과 Solana Pay API. src/shared의 IDL·주소·거래 조립을 그대로 쓴다.",
   "scripts": {
     "dev": "bash scripts/run.sh dev",
     "build": "bash scripts/run.sh build",
     "start": "bash scripts/run.sh start",
     "tunnel": "bash scripts/tunnel.sh",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "node --import tsx --test tests/*.test.ts"
   },
   "dependencies": {
     "@anchor-lang/core": "1.1.2",

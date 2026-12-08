@@ -25,6 +25,9 @@ set +a
 
 export SOLANA_CLUSTER="${SOLANA_CLUSTER:-devnet}"
 export APP_PORT="${APP_PORT:-9100}"
+# 바인딩 주소. 기본은 이 PC에서만 접속(127.0.0.1) — 휴대폰은 같은 PC의 cloudflared 터널(HTTPS)로 들어온다.
+# 같은 와이파이의 기기에서 http://<PC IP>:포트로 열어야 할 때만 APP_HOST=0.0.0.0. 그때는 데모 서명 보조가 꺼진다 (ADR-015).
+export APP_HOST="${APP_HOST:-127.0.0.1}"
 export REPO_ROOT="$ROOT"
 export NEXT_TELEMETRY_DISABLED=1
 export PUBLIC_BASE_URL="${PUBLIC_BASE_URL:-}"
@@ -39,10 +42,10 @@ NEXT_BIN="$WEB_DIR/node_modules/.bin/next"
 [ -x "$NEXT_BIN" ] || NEXT_BIN="$WEB_DIR/../node_modules/.bin/next"
 
 cd "$WEB_DIR"
-echo "[web] cluster=$SOLANA_CLUSTER port=$APP_PORT public=${PUBLIC_BASE_URL:-(요청 주소)} skip_precheck=$DEMO_SKIP_PRECHECK"
+echo "[web] cluster=$SOLANA_CLUSTER host=$APP_HOST port=$APP_PORT public=${PUBLIC_BASE_URL:-(요청 주소)} skip_precheck=$DEMO_SKIP_PRECHECK"
 case "${1:-dev}" in
-  dev) exec "$NEXT_BIN" dev -p "$APP_PORT" -H 0.0.0.0 ;;
+  dev) exec "$NEXT_BIN" dev -p "$APP_PORT" -H "$APP_HOST" ;;
   build) exec "$NEXT_BIN" build ;;
-  start) exec "$NEXT_BIN" start -p "$APP_PORT" -H 0.0.0.0 ;;
+  start) exec "$NEXT_BIN" start -p "$APP_PORT" -H "$APP_HOST" ;;
   *) echo "사용법: bash scripts/run.sh dev|build|start" >&2; exit 1 ;;
 esac

@@ -17,7 +17,7 @@ import { checkSignature, describeFailure, isTxFailure, sendSigned, type TxFailur
 type Phase =
   | { name: "loading" }
   | { name: "ready" }
-  | { name: "signing"; note?: string }
+  | { name: "signing"; note?: string; detail?: string }
   | { name: "submitted"; sig: string }
   | { name: "paid" }
   | { name: "no_reward_offer"; reason: string }
@@ -35,18 +35,27 @@ export function PayView({ orderId }: { orderId: string }) {
   const [lastSig, setLastSig] = useState<string | null>(null);
   const [course, setCourse] = useState<Course | null>(null);
   const [courseBusy, setCourseBusy] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
   const phaseRef = useRef(phase);
   phaseRef.current = phase;
+  const paying = useRef(false);
+  const issuedSeq = useRef(0);
+  const appliedSeq = useRef(0);
   const now = useNow();
 
   const load = useCallback(async () => {
+    // 폴링 응답이 순서가 뒤바뀌어 와도 옛 응답으로 화면을 되돌리지 않는다.
+    const my = ++issuedSeq.current;
     try {
       const r = await api<OrderResponse>(`/api/orders/${orderId}${wallet ? `?wallet=${wallet}` : ""}`);
-      setData(r);
-      setLoadErr(null);
+      if (my > appliedSeq.current) {
+        appliedSeq.current = my;
+        setData(r);
+        setLoadErr(null);
+      }
       return r;
     } catch (e) {
-      setLoadErr((e as Error).message);
+      if (my > appliedSeq.current) setLoadErr((e as Error).message);
       return null;
     }
   }, [orderId, wallet]);
@@ -77,7 +86,20 @@ export function PayView({ orderId }: { orderId: string }) {
       setPhase({ name: "rejected", text: "주문이 만료되었습니다. 가게에서 새 주문을 만들어 주세요", retry: false });
       return;
     }
-    if (p === "rejected" || p === "no_reward_offer") return;
+    if (p === "rejected") return;
+    if (p === "no_reward_offer") {
+      // 무보상 제안 중에 예산이 회복되었거나 코스 밖이 되면 제안을 거두고 바뀐 조건으로 다시 승인받는다 (ADR-015 #4).
+      const st = data.reward_preview?.status;
+      if (st === "reward" || st === "off_course") {
+        setPhase({ name: "ready" });
+        setNotice(
+          st === "reward"
+            ? "광고 예산이 다시 충분해져 보상 결제로 바뀌었습니다. 아래 내용을 확인하고 결제해 주세요"
+            : "코스 밖 결제로 바뀌었습니다. 아래 내용을 확인하고 결제해 주세요",
+        );
+      }
+      return;
+    }
     if (data.reward_preview?.status === "budget_short") {
       setPhase({ name: "no_reward_offer", reason: "광고 예산 부족 — 보상 없음" });
       return;
@@ -90,6 +112,7 @@ export function PayView({ orderId }: { orderId: string }) {
     setCourseBusy(true);
     try {
       await api("/api/tourist/course", { method: "PUT", json: { wallet, course_id: courseId } });
+      setNotice(null);
       if (phaseRef.current.name === "no_reward_offer" || phaseRef.current.name === "rejected") setPhase({ name: "ready" });
       await load();
     } finally {
@@ -103,17 +126,44 @@ export function PayView({ orderId }: { orderId: string }) {
     else setPhase({ name: "rejected", text: f.code ? `${f.text} (오류 ${f.code})` : f.text, retry: true });
   }
 
-  /** 결제: POST → 서명만 → preflight 켜고 전송 → 온체인 확인 (최대 60초). blockhash가 지나면 한 번 새 거래로 다시 묻는다. */
-  async function pay(rewardZero: boolean, attempt = 0) {
+  /** 결제 버튼. 두 번 눌러도 요청은 하나만 나간다. */
+  async function pay(rewardZero: boolean) {
+    if (paying.current) return;
+    paying.current = true;
+    try {
+      await payAttempt(rewardZero, 0);
+    } finally {
+      paying.current = false;
+    }
+  }
+
+  /**
+   * 결제: POST → (화면이 승인받은 보상 조건과 비교) → 서명만 → preflight 켜고 전송 → 온체인 확인 (최대 60초).
+   * blockhash가 지나면 한 번 새 거래로 다시 묻는다.
+   */
+  async function payAttempt(rewardZero: boolean, attempt: number) {
     if (!signer || !data) return;
+    // 이 버튼을 누를 때 화면이 보여 준 조건 (ADR-015 #4). "보상 없이 결제"는 코스 안·보상 없음이다.
+    const shown = data.reward_preview;
+    const approvedOnCourse = rewardZero ? true : shown?.status !== "off_course";
+    const approvedReward = rewardZero ? false : shown?.status === "reward";
+    setNotice(null);
     setPhase({ name: "signing", note: attempt ? "승인 시간이 지나 새 거래로 다시 묻습니다" : undefined });
     setProbeState(null);
     let orderRecord: string | undefined;
     try {
-      const r = await api<{ transaction: string; message: string; order_record: string }>(
+      const r = await api<{ transaction: string; message: string; order_record: string; on_course: boolean; expect_reward: boolean }>(
         `/api/pay/${orderId}${rewardZero ? "?reward=0" : ""}`,
         { method: "POST", json: { account: signer.address } },
       );
+      // 서버가 조립한 보상 조건이 화면에서 승인받은 것과 다르면 서명하지 않고 바뀐 내용을 보여 다시 승인받는다.
+      if (r.on_course !== approvedOnCourse || r.expect_reward !== approvedReward) {
+        setPhase({ name: "ready" });
+        setNotice(`결제 조건이 바뀌었습니다 — ${r.message}. 바뀐 내용을 확인하고 다시 눌러 주세요`);
+        await load();
+        return;
+      }
+      setPhase({ name: "signing", note: attempt ? "승인 시간이 지나 새 거래로 다시 묻습니다" : undefined, detail: r.message });
       orderRecord = r.order_record;
       const tx = Transaction.from(b64ToBytes(r.transaction));
       let signed: Transaction;
@@ -154,7 +204,7 @@ export function PayView({ orderId }: { orderId: string }) {
         return;
       }
       if (isTxFailure(e)) {
-        if (e.kind === "blockhash" && attempt === 0 && data.order.status === "pending") return pay(rewardZero, 1);
+        if (e.kind === "blockhash" && attempt === 0 && data.order.status === "pending") return payAttempt(rewardZero, 1);
         failTo(e);
         return;
       }
@@ -249,6 +299,12 @@ export function PayView({ orderId }: { orderId: string }) {
           {/* 상태별 동작 */}
           {phase.name === "loading" && <div className="muted"><span className="spin" /> 불러오는 중…</div>}
 
+          {notice && (phase.name === "ready" || phase.name === "no_reward_offer") && (
+            <div className="banner warn" data-testid="pay-notice">
+              {notice}
+            </div>
+          )}
+
           {phase.name === "ready" && (
             <button className="btn block" disabled={!signer} onClick={() => pay(false)} data-testid="pay-btn">
               {signer ? `${won(o.amount)} 결제` : "지갑을 연결하세요"}
@@ -258,6 +314,7 @@ export function PayView({ orderId }: { orderId: string }) {
           {phase.name === "signing" && (
             <div className="banner info">
               <span className="spin" /> 지갑에서 승인해 주세요 (약 30초 안에){phase.note ? ` — ${phase.note}` : ""}
+              {phase.detail && <span className="small" data-testid="pay-detail">승인할 내용: {phase.detail}</span>}
             </div>
           )}
 

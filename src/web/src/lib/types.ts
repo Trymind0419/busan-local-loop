@@ -81,6 +81,8 @@ export interface PublicConfig {
   order_ttl: { default: number; test: number };
   demo_mode: boolean;
   demo_skip_precheck: boolean;
+  /** 데모 서명 보조·플랫폼 인출 시도·변조 시연 버튼을 보일지. demo_mode이고 이 요청이 촬영 PC(localhost)에서 왔을 때만 true (ADR-015). */
+  demo_sign: boolean;
   explorer: { tx: string; address: string };
   public_base_url: string;
 }

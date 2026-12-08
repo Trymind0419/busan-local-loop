@@ -10,7 +10,8 @@ import { getSetting, nowSec } from "./db";
 import { ApiError } from "./http";
 import { getMerchant, listMerchants, listOrders, type CourseRow, type CreatorRow } from "./orders";
 
-export function publicConfig(ctx: Ctx, base: string): PublicConfig {
+/** `localRequest`: 이 요청이 촬영 PC(localhost)에서 왔는가 (http.isLoopbackRequest). 데모 서명 버튼 표시를 정한다. */
+export function publicConfig(ctx: Ctx, base: string, localRequest: boolean): PublicConfig {
   const devnet = ctx.env.cluster === "devnet";
   return {
     cluster: ctx.env.cluster,
@@ -23,6 +24,7 @@ export function publicConfig(ctx: Ctx, base: string): PublicConfig {
     order_ttl: { default: ctx.env.orderTtlDefault, test: ctx.env.orderTtlTest },
     demo_mode: ctx.env.demoMode,
     demo_skip_precheck: ctx.env.demoSkipPrecheck,
+    demo_sign: ctx.env.demoMode && localRequest,
     explorer: devnet
       ? {
           tx: "https://explorer.solana.com/tx/{sig}?cluster=devnet",
@@ -196,6 +198,11 @@ export function putCourseSelection(ctx: Ctx, body: { wallet?: unknown; course_id
 }
 
 export function getCourseSelection(ctx: Ctx, wallet: string) {
+  try {
+    new PublicKey(wallet);
+  } catch {
+    throw new ApiError("INVALID_REQUEST", "지갑 주소 형식이 올바르지 않습니다", { field: "wallet" });
+  }
   const s = ctx.db.prepare("SELECT course_id, expires_at FROM course_selections WHERE wallet = ?").get(wallet) as
     | { course_id: string | null; expires_at: number }
     | undefined;

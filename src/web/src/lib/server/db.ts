@@ -170,18 +170,24 @@ export function openDb(file: string, dep: Deployment, addrs: SeedAddresses): DB 
   }
   db.exec(DDL);
 
-  const castEpoch = String(dep.cast_epoch ?? 0);
-  const needSeed =
-    getSetting(db, "schema_version") === null ||
-    getSetting(db, "cast_epoch") !== castEpoch ||
-    getSetting(db, "cluster") !== dep.cluster;
-  if (needSeed) seed(db, dep, addrs);
+  if (needSeed(db, dep)) seed(db, dep, addrs);
   return db;
+}
+
+function needSeed(db: DB, dep: Deployment): boolean {
+  return (
+    getSetting(db, "schema_version") === null ||
+    getSetting(db, "cast_epoch") !== String(dep.cast_epoch ?? 0) ||
+    getSetting(db, "cluster") !== dep.cluster
+  );
 }
 
 function seed(db: DB, dep: Deployment, addrs: SeedAddresses): void {
   const t = nowSec();
   tx(db, () => {
+    // 동시에 시작한 다른 프로세스가 먼저 채웠을 수 있다 — 쓰기 잠금(BEGIN IMMEDIATE) 안에서 다시 본다.
+    if (!needSeed(db, dep)) return;
+    // 테이블 이름은 이 고정 목록에서만 넣는다 (사용자 입력은 모두 바인딩 인자).
     for (const table of ["order_attestations", "orders", "course_selections", "course_stops", "courses", "merchants", "creators"]) {
       db.exec(`DELETE FROM ${table}`);
     }

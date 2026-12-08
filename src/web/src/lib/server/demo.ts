@@ -112,7 +112,7 @@ export async function buildMerchantTx(
     throw new ApiError("INVALID_REQUEST", "action은 deposit 또는 withdraw", { field: "action" });
   }
   const amount = body.amount;
-  if (typeof amount !== "number" || !Number.isInteger(amount) || amount <= 0) {
+  if (typeof amount !== "number" || !Number.isSafeInteger(amount) || amount <= 0) {
     throw new ApiError("INVALID_REQUEST", "금액은 1 이상의 정수입니다", { field: "amount" });
   }
   if (body.wallet !== m.wallet) {
@@ -141,12 +141,19 @@ function errorInfo(e: unknown): { logs: string[]; message: string } {
   return { logs, message: scrub(e instanceof Error ? e.message : String(e)) };
 }
 
-/** POST /api/demo/platform-withdraw — 플랫폼 키를 merchant 자리 서명자로 넣어 A 금고 인출을 보내 본다 (6006 기대). */
+/**
+ * POST /api/demo/platform-withdraw — 플랫폼 키를 merchant 자리 서명자로 넣어 A 금고 인출을 보내 본다 (6006 기대).
+ * `verified`(시연 통과)는 프로그램 오류가 `6006 Unauthorized`이고 전후 금고 잔액이 같을 때만 true다.
+ * RPC 오류 등 다른 실패는 `rejected: true, verified: false`(확인 실패)로 돌려준다.
+ */
 export async function platformWithdraw(ctx: Ctx, body: { merchant_id?: unknown; amount?: unknown }) {
   requireDemo(ctx);
   const m = getMerchant(ctx, typeof body.merchant_id === "string" ? body.merchant_id : "");
+  if (body.amount !== undefined && (typeof body.amount !== "number" || !Number.isSafeInteger(body.amount) || body.amount <= 0)) {
+    throw new ApiError("INVALID_REQUEST", "금액은 1 이상의 정수입니다", { field: "amount" });
+  }
   const before = await vaultBalance(ctx, m.wallet);
-  const amount = typeof body.amount === "number" && body.amount > 0 ? body.amount : before || 1;
+  const amount = typeof body.amount === "number" ? body.amount : before || 1;
   const cfg = await getOnchainConfig(ctx);
   const ix = await buildWithdrawInstruction({
     program: ctx.program,
@@ -183,6 +190,7 @@ export async function platformWithdraw(ctx: Ctx, body: { merchant_id?: unknown; 
   const names: Record<number, string> = { 6006: "Unauthorized", 2001: "ConstraintHasOne", 2006: "ConstraintSeeds" };
   return {
     rejected,
+    verified: rejected && code === 6006 && before === after,
     program_error: code !== null ? { code, name: names[code] ?? `Error ${code}` } : null,
     log_line: logs.find((l) => /Error Code|Error Number|failed/i.test(l)) ?? message.split("\n")[0] ?? null,
     signature,
@@ -268,7 +276,7 @@ export async function tamperAttempt(ctx: Ctx, body: { order_id?: unknown; tamper
     reason = "거절되지 않았다 (일어나면 안 된다)";
   } catch (e) {
     const info = errorInfo(e);
-    reason = [info.message, ...info.logs].join(" | ").slice(0, 400);
+    reason = scrub([info.message, ...info.logs].join(" | ")).slice(0, 400);
     rejected = /SignatureFailure|signature verification/i.test(reason);
     if (!rejected) reason = `(서명 검증 외 오류) ${reason}`;
   }

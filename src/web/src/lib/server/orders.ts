@@ -8,7 +8,7 @@ import type { OrderResponse, OrderView, Receipt, RewardPreview } from "@/lib/typ
 import { fetchOrderRecord, vaultBalance, type OrderRecordView } from "./chain";
 import { getOnchainConfig, type Ctx } from "./ctx";
 import { nowSec, getSetting, setSetting, tx } from "./db";
-import { ApiError } from "./http";
+import { ApiError, isU64String, scrub } from "./http";
 
 export interface OrderRow {
   order_id: string;
@@ -77,7 +77,7 @@ export function listMerchants(ctx: Ctx): MerchantRow[] {
 }
 
 export function getOrderRow(ctx: Ctx, orderId: string): OrderRow {
-  if (!/^\d{1,20}$/.test(orderId)) throw new ApiError("INVALID_REQUEST", "주문 번호 형식이 올바르지 않습니다", { field: "order_id" });
+  if (!isU64String(orderId)) throw new ApiError("INVALID_REQUEST", "주문 번호 형식이 올바르지 않습니다", { field: "order_id" });
   const row = ctx.db.prepare("SELECT * FROM orders WHERE order_id = ?").get(orderId) as OrderRow | undefined;
   if (!row) throw new ApiError("ORDER_NOT_FOUND", "주문을 찾을 수 없습니다", { order_id: orderId });
   return row;
@@ -223,9 +223,13 @@ export async function rewardPreview(ctx: Ctx, row: OrderRow, wallet: string): Pr
 
 // ───────────── 온체인 동기화 (orders §3.1) ─────────────
 
-/** OrderRecord PDA의 서명 목록에서 성공한 pay 거래를 찾는다 (실패 거래는 뺀다). */
+/** pay 명령에서 order_record 계정의 위치 (IDL pay 계정 순서, solana_pay §4). */
+const PAY_ORDER_RECORD_INDEX = 15;
+
+/** OrderRecord PDA의 서명 목록에서 성공한 pay 거래를 찾는다 (실패 거래는 뺀다). 그 pay의 order_record 계정이 이 주문 PDA여야 한다. */
 async function findPaySignature(ctx: Ctx, row: OrderRow): Promise<{ sig: string; vaultAfter: number | null } | null> {
   const pda = orderPda(new PublicKey(row.merchant_wallet), row.order_id)[0];
+  const pdaStr = pda.toBase58();
   const sigs = await ctx.connection.getSignaturesForAddress(pda, { limit: 20 }, "confirmed");
   const okSigs = sigs.filter((s) => s.err == null).reverse(); // 가장 오래된 것부터
   const vaultToken = vaultTokenPda(new PublicKey(row.merchant_wallet))[0].toBase58();
@@ -236,7 +240,8 @@ async function findPaySignature(ctx: Ctx, row: OrderRow): Promise<{ sig: string;
     const isPay = t.transaction.message.compiledInstructions.some(
       (ix) =>
         keys[ix.programIdIndex] === PROGRAM_ID.toBase58() &&
-        Buffer.from(ix.data).subarray(0, 8).equals(PAY_DISCRIMINATOR),
+        Buffer.from(ix.data).subarray(0, 8).equals(PAY_DISCRIMINATOR) &&
+        keys[ix.accountKeyIndexes[PAY_ORDER_RECORD_INDEX]] === pdaStr,
     );
     if (!isPay) continue;
     const vaultIdx = keys.indexOf(vaultToken);
@@ -247,6 +252,17 @@ async function findPaySignature(ctx: Ctx, row: OrderRow): Promise<{ sig: string;
 }
 
 function markPaid(ctx: Ctx, row: OrderRow, r: OrderRecordView): void {
+  // 체인 기록이 이 DB 주문과 같은지 먼저 본다. 다르면(같은 출연진 지갑을 쓰는 다른 DB가 같은 주문 번호를 결제한 경우 등)
+  // 완료로 저장하지 않고 진단 오류를 낸다.
+  const diff: string[] = [];
+  if (r.merchant !== row.merchant_wallet) diff.push("가게");
+  if (r.orderId !== row.order_id) diff.push("주문 번호");
+  if (r.amount !== row.amount) diff.push(`금액(체인 ${r.amount})`);
+  if (r.expiresAt !== row.expires_at) diff.push(`만료(체인 ${r.expiresAt})`);
+  if (diff.length) {
+    console.error("[orders] OrderRecord 불일치", row.order_id, diff.join(", "));
+    throw new ApiError("INTERNAL", `온체인 주문 기록이 이 주문과 다릅니다: ${diff.join(", ")}`, { order_id: row.order_id });
+  }
   ctx.db
     .prepare(
       `UPDATE orders
@@ -278,7 +294,13 @@ export async function syncOrder(ctx: Ctx, row: OrderRow): Promise<OrderRow> {
     row = getOrderRow(ctx, row.order_id);
   }
   if (row.status === "paid" && !row.tx_signature) {
-    const found = await findPaySignature(ctx, row);
+    // 서명 조회가 실패해도 완료 영수증(체인 OrderRecord에서 온 값)은 먼저 돌려주고, 거래 링크는 다음 조회에서 다시 찾는다.
+    let found: Awaited<ReturnType<typeof findPaySignature>> = null;
+    try {
+      found = await findPaySignature(ctx, row);
+    } catch (e) {
+      console.error("[orders] 결제 거래 서명 조회 실패 (다음 조회에서 재시도)", row.order_id, scrub(e instanceof Error ? e.message : String(e)));
+    }
     if (found) {
       ctx.db
         .prepare(
