@@ -75,6 +75,7 @@
    - 리허설로 devnet 상태가 다시 쌓였다 → **촬영 직전에 `demo:reset --new-cast --cluster devnet`을 한 번 더** 돌린다. 키가 바뀌므로 각 작업대의 `.keys/` 사본은 낡는다 (촬영은 메인 폴더에서)
    - 촬영 주의 (4b 재검수): 결제 영수증이 뜬 뒤에 녹화 구간을 잡는다. 제작자 화면은 가게 QR 패널에서 영수증을 확인한 다음 연다. 시연 3의 같은 QR 재결제는 서버 거절(`409 ORDER_ALREADY_PAID`)로 보이고, 프로그램 거절 장면은 `DEMO_SKIP_PRECHECK=true`와 별도 소액 주문으로 찍는다
    - Phantom: 서버 4xx의 `message`를 보여 주지 않고 고정 문구만 띄운다. 승인 화면에 결제 토큰이 "Unknown"으로 보인다(민트 메타데이터 없음 — 3c 토큰 이름·아이콘 제안 뒤 체인 작업 여부 결정). 터널 도메인에는 "This domain is new" 배너가 뜬다
+   - **휴대폰으로 QR을 찍으려면 터널이 먼저다** (2026-12-08 12:2x 재발 확인): 서버를 그냥 켜고 `localhost`로 가게 화면을 열면 QR에 `solana:http://127.0.0.1:9100/...`가 들어가 휴대폰이 접속하지 못하고 Phantom이 아무 반응을 하지 않는다. 순서: ① `CLOUDFLARED=<경로> bash src/web/scripts/tunnel.sh` → `https://*.trycloudflare.com` 주소 확인 ② `PUBLIC_BASE_URL=<그 주소> DEMO_SKIP_PRECHECK=true bash src/web/scripts/run.sh dev`(또는 `start`) ③ 가게 화면은 `localhost`로 열어 데모 서명을 그대로 쓰고, QR 아래 주소가 `solana:https://…`인지 확인. 터널 주소는 실행마다 바뀌므로 터널을 다시 켜면 웹도 다시 켠다. cloudflared 바이너리는 저장소에 없다 (3b 작업 때 받은 것을 쓰거나 새로 받는다)
 - **후속 (🟡 4b, 디자인 구현 때 함께)**: ① `/api/rpc` 오류 JSON의 URL 가림(`scrub`)이 이스케이프를 깨뜨림 ② `smoke-demo-sign.mjs` 상대 경로 실행 실패 ③ 가게 QR 패널 폴링 순서 보호 ④ 실패한 이번 제출과 기존 영수증 구분 표시 ⑤ 제작자 건별 목록 즉시 일치
 
 ## 설계 선택지 (2단계에서 확정 — [ADR-013](../spec/decisions/ADR-013_온체인설계확정_계정형태_register_creator_리셋_order_id.md))
