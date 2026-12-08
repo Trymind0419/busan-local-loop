@@ -14,7 +14,8 @@
 - **4a Codex 교차 검수 — PASS** (브랜치 `Trymind0419/codex-review-program`, 커밋 `5704a0b`, Codex GPT-6.2-Sol xhigh): 🔴 0건. 로컬 Surfpool 시나리오 20/20, Rust 7/7, TS 26/26, SBPF v3 첫 결제 66,729 CU, 미확인이던 오류 `3010`·`3012`·`4100`·`2006`·`2003` 관측. devnet 거래 0건. 결과: [2026-12-08_codex_review-claude-program.md](handoffs/2026-12-08_codex_review-claude-program.md)
 - **3a단계 광고비 금고 프로그램** (브랜치 `Trymind0419/claude-program` — Orca가 정한 이름, 커밋 `4a81e0c`~`464aef9`, 2026-12-08 `main` 병합 `68654e1`):
   - 프로그램 `src/anchor/` (명령 5개·오류 6000~6009), 공용 코드 `src/shared/` (IDL·PDA·정산·거래 조립·Token-2022 도구), 스크립트 `src/scripts/` (`seed:token`·`seed:onchain`·`demo:reset`), 테스트 `src/tests/`
-  - 테스트: Rust 7 · TS 단위 26 · Surfpool 시나리오 20 모두 통과 (시나리오는 새 Surfpool에서만)
+  - 테스트: Rust 7 · TS 단위 26 · Surfpool 시나리오 **27** 모두 통과 (시나리오는 새 Surfpool에서만)
+  - 보강 (오너 지시, 커밋 `d51fa98`, 2026-12-08 `main` 병합): 소스로만 적었던 오류 7종(`2003`·`2006`·`3010`·`3012`·`4100`·`Custom(1)` 시스템·Token-2022)을 Surfpool 시나리오에서 실측 — 코드·계정 이름 모두 명세 §5.1과 같아 프로그램 수정 없음. SBPF v3 `pay` 68,229 CU
   - **devnet**: 프로그램 `AM1eBKjrPemS5bfFmHWBaRe7NrUxZVbAQn4rfJSW4YzA` (업그레이드 권한 `platform`), 결제 토큰 `6bLEWhifWMSi8ahAJiwrD1vwmCUVsGbJM8o5HqRFWjZp`, Config `CUuemSiQRWdZbuG73h6q3Tuqy1qvV8VxySSgHSDBmwcB`. 시드 완료(가게 A 100,000 · 관광객1 40,000 · 관광객2 20,000 · 가게 B 금고 50,000). 주소 전체: `src/shared/deployments/devnet.json`, Explorer 링크: 인수인계
   - 인수인계: [2026-12-08_claude_program.md](handoffs/2026-12-08_claude_program.md)
   - 지휘자가 작업대 `.keys/`의 `ad_vault-keypair.json`·`payment_mint.json`을 메인 `.keys/`로 복사함
@@ -59,7 +60,8 @@
 - **Phantom 실기기 확인 전**: 서버가 미리 서명한 거래의 경고·변경 여부에 따라 촬영 경로가 갈린다 ([Q-30](../spec/decisions/open_questions.md), 3b 첫 작업)
 - **devnet 빌드는 SBPF v3만**: devnet은 v0·v1 `.so`를 거절한다. 기본 Solana 3.1.10 도구로는 v3를 못 만들어 Solana 4.4.2 도구로 빌드·배포한다 (`SBF_ARCH=v3 SBF_BIN_DIR=<solana 4.x>/bin`). 빠뜨리면 로컬에서만 되는 v0가 나온다. 4.x `cargo-build-sbf`가 공용 `~/.rustup`의 `solana` 도구체인 링크를 v1.57로 바꿨다 (다른 작업대에도 영향)
 - **devnet RPC**: 공용 `api.devnet.solana.com`은 이 PC를 `429`로 막는다. 오너가 준 Helius devnet 주소를 메인·작업대 `.env`의 `DEVNET_RPC_URL`에 넣었다 (git 제외, 작업대 준비 때 복사됨). 키는 출력·커밋·브라우저 번들에 넣지 않는다. 해커톤 뒤 키 재발급 권장 (세션 기록에 노출됨)
-- 3a 못 한 것 → 4a 검수에서 확인 완료 (v3 CU 66,729, 오류 5개 관측)
+- 3a 못 한 것 → 4a 검수에서 확인 완료 (v3 CU 66,729, 오류 5개 관측), 3a 보강 `d51fa98`에서 시나리오 테스트로 고정 (7종)
+- **4b 검수 때 함께 볼 것**: `d51fa98`의 `2003` 시험은 Surfpool 치트코드(`surfnet_setAccount`)로 `Config`를 잠깐 지웠다 되살린다 (치트코드는 `cluster === "localnet"`일 때만 동작)
 - **후속 (🟡 4a 개선 권장, 마감 뒤)**: ① 금액 변경 거절 시험에서 로컬 서명 오류와 RPC 오류 구분 ② 체인에서 실패한 거래의 롤백(잔액·신규 PDA) 검증 ③ 로컬 시나리오 시작 때 루프백 RPC·localnet 확인 (devnet 촬영 상태 보호 — 가장 먼저)
 
 ## 다음 할 일
