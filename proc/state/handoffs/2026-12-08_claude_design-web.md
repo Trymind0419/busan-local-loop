@@ -136,3 +136,57 @@ bash src/web/scripts/run.sh dev   # 작업대 APP_PORT
 
 ### 다음
 - Codex 재검수 (`07575a9` 포함 브랜치 전체)
+
+---
+
+## 4c 재검수 수정 (2026-12-08, 지휘자 지시 task_fa7991db3d9b, Codex 재검수 REJECT 🔴 2건)
+
+재검수 원문: `git show Trymind0419/codex-review-claude-brand:proc/state/handoffs/2026-12-08_codex_review-claude-brand.md`의 "재검수 (07575a9)" 절 (커밋 `b3897b3`). 기준: main 작업 폴더의 ADR-018 (#2 완료 귀속, #3 연결 실패 분류).
+
+### 커밋
+- `f173b89` 확인된 완료 우선, 시뮬레이션·429·5xx 연결 팝업 (+ 🟡 다시 결제 버튼, 명세)
+
+### 🔴1 확인된 완료를 뒤이은 오류 팝업이 가리거나 되돌림
+- 원인: `PayView`가 조회 결과(`useEffect`)와 결제 시도 결과(`setPhase`·`setBlock`)를 따로 바꿨다. 결제가 확인된 뒤 도착한 두 번째 거래의 거절이 `rejected`·팝업을 다시 세웠고(다음 조회까지 되돌아감), 확인돼도 열린 팝업을 닫는 규칙이 없었다
+- 고친 것:
+  - `src/web/src/lib/client/payScreen.ts` (새): 화면 상태·안내·팝업·막힌 이유·서명한 거래·조회 결과를 바꾸는 reducer. `PayView`는 `useReducer`로 쓰고, 비동기 처리 중에는 같은 reducer로 계산한 `screenRef`를 읽는다
+    - 주문이 확인되면(paid + 영수증) `paid`로 가고, 그 뒤 `start`·`phase`·`fail`·팝업 열기는 받지 않는다. `fail`은 막힌 이유(`lastReject`)만 남긴다 (기존 영수증 문구용)
+    - 전환 뒤 확인된 영수증이 이 화면이 서명한 거래면 열린 팝업을 닫는다
+  - `src/web/src/lib/client/payOutcome.ts`: 서명은 **보내기 전에** 기록한다(`signed`). 전송이 확실히 거절되면 `rejected` 표시(`markRejected`)를 해서 서명 null 영수증의 임시 판단에서만 뺀다. `keepConfirmed`: 확인 뒤 온 `pending`·영수증 없는 응답은 앞의 영수증을 유지하고, 서명이 채워진 새 영수증은 받는다
+  - 다른 결제로 끝난 주문(`paid-other`): 확인 전에 받은 거절 팝업은 지금처럼 남는다(기존 영수증 설명). 확인 뒤의 늦은 거절은 팝업 없이 이유만 남긴다
+- 도착 순서 테스트 (`tests/pay-screen.test.ts`): ① 두 번째 거절(전송 already in use, POST의 ORDER_ALREADY_PAID 둘 다) → 첫 거래 확인 ② 첫 거래 확인 → 두 번째 거절(늦은 `submitted` 전환 포함, 확인 뒤 상태가 `paid`에서 한 번도 바뀌지 않음) ③ 전송 HTML 502 → 확인 ③′ 영수증이 전송 응답보다 먼저 → 늦은 연결 실패
+
+### 🔴2 시뮬레이션·데모 서명 일부 연결 실패가 공통 연결 팝업을 따르지 않음
+- 원인: 거절 확인(`probe`)은 연결 실패를 결과 칸에만 썼다. `api()`의 `toHttpError`는 게이트웨이 상태(502·503·504·520~530)만 연결 실패로 보고, JSON이 아닌 429·500은 `HTTP_429`·`HTTP_500`과 기본 팝업 "결제가 진행되지 않았습니다"가 됐다
+- 고친 것:
+  - `PayView.tsx` `probe`: `unreachable` TxFailure와 `SERVER_UNREACHABLE` HttpError는 결과 칸 연결 문구 + 공통 연결 팝업. 결제가 이미 확인된 주문이면 팝업은 열지 않는다(reducer)
+  - `src/web/src/lib/client/util.ts` `toHttpError`: 메시지 있는 JSON 오류는 그대로. 메시지가 없고 (게이트웨이 상태이거나, 오류 코드 없는 429·5xx)면 `SERVER_UNREACHABLE`. 그 밖(JSON이 아닌 404 등 4xx, 코드만 있는 JSON)은 지금처럼 `HTTP_<상태>`·그 코드 + "요청을 처리하지 못했어요 (HTTP <상태>)"
+  - 4c 1차 표의 "HTML 404·500 → `HTTP_404`·`HTTP_500`"은 바뀌었다: **HTML 500 → `SERVER_UNREACHABLE`**, HTML 404 → `HTTP_404` 그대로. `tests/api-error.test.ts`와 `solana_pay.md` §6 4번 표를 함께 고쳤다
+- 테스트: 시뮬레이션 RPC HTML 429·500·502 → `unreachable` + 연결 팝업 코드, 데모 서명 HTML 429·500·503 → `SERVER_UNREACHABLE`·같은 팝업(원문 없음), 서버 JSON 500(`INTERNAL`)은 그대로
+
+### 🟡 같이 한 것
+- `unconfirmed`의 다시 결제 버튼: `canPayAgain(order, now)` — 마지막 응답이 `pending`이어도 화면이 계산한 남은 시간이 0이면 숨긴다. 조회는 계속한다 (단위 테스트, 브라우저 시계 조작은 하지 않았다)
+
+### 명세
+- `proc/spec/api/solana_pay.md` §6: 3번 흐름에 "확인된 완료는 되돌아가지 않는다"(팝업 닫기, 늦은 실패, keepConfirmed, 다시 결제 버튼), 4번 표의 연결 실패 줄에 시뮬레이션 팝업과 `api()` 분류 규칙
+- `proc/spec/design/screens.md`: ③″에 팝업 닫기·늦은 실패, 결제 막힘 팝업 줄에 JSON이 아닌 429·5xx와 시뮬레이션
+
+### 확인 결과
+- `cd src/web && bun run typecheck && bun run test && bun run build` → 타입 통과, **테스트 76개 통과** (61 + 새 15: `pay-screen` 12, `pay-outcome` 2, `api-error` 1), 빌드 성공. `git diff --check` 통과
+- 브라우저 재현 (390 × 844, scratchpad 로컬 프록시 127.0.0.1:9112 → 9110. 결제 거래·데모 서명·RPC 응답 합성, **`sendTransaction`은 devnet으로 보내지 않음, devnet 거래 0건**):
+  - ① 첫 거래 → 60초 `unconfirmed` → 다시 시도 → 두 번째 거래 `already in use` → 팝업 `ORDER_ALREADY_PAID` → 첫 거래 서명의 `paid` → 팝업이 닫히고 `paid-mine`
+  - ② 첫 거래 → `unconfirmed` → 다시 시도(두 번째 거절을 4초 늦게 돌려줌) → 그사이 첫 거래 `paid` → 화면 기록 `["", "paid-mine"]`: `rejected`·팝업 없음, 4초 뒤 늦은 거절에도 그대로
+  - ③ 전송 HTML 502 → 연결 팝업 `SERVER_UNREACHABLE` → 같은 서명의 `paid` → 팝업이 닫히고 `paid-mine`
+  - 거절 확인 시뮬레이션 HTML 502·429·500 → 결과 칸 연결 문구 + 연결 팝업. 데모 서명 HTML 429·500 → 같은 연결 팝업. 화면 글에 `FAKE_GATEWAY`·`doctype`·`<html` 없음
+- 관찰: ①·③에서 화면 기록에 `paid-mine+popup`이 한 번 지나간다. 상태는 같은 렌더에서 팝업을 지우지만(내용이 사라짐), 공용 `PayBlockDialog.tsx`가 `<dialog>`를 `useEffect`에서 닫기 때문에 빈 dialog 요소가 렌더 직후 잠깐 open으로 남는다. 공용 부품이라 고치지 않았다 (필요하면 그 effect를 `useLayoutEffect`로)
+- 이 작업대 DB에 3,000원 주문 3개를 더 만들었다 (끝 028000·727000·390000)
+
+### 스크린샷 (`output/design/shots/`, 커밋 안 함)
+- ①: `fix2-order1-a-retry-rejected.png` → `fix2-order1-b-mine.png`
+- ②: `fix2-order2-a-mine-before-late-reject.png` → `fix2-order2-b-after-late-reject.png`
+- ③: `fix2-send502-a-popup.png` → `fix2-send502-b-mine.png`
+- 시뮬레이션: `fix2-sim502-popup.png`, `fix2-sim429-popup.png`, `fix2-sim500-popup.png`. 데모 서명: `fix2-sign429-popup.png`, `fix2-sign500-popup.png`
+
+### 남은 일 (변동 없음)
+- 홈페이지 휴대폰 예시를 실제 화면 부품으로, `lib/server` `INTERNAL` 메시지의 키 경로·키 불일치 문구, Pretendard 라이선스 줄 끝 공백
+- 다음: Codex 재검수 (`f173b89` 포함)
