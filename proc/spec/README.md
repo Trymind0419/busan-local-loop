@@ -64,4 +64,4 @@
 | [work-rules/ai_rules.md](work-rules/ai_rules.md) | 이 명세로 개발할 AI의 행동 규칙 |
 | [work-rules/roadmap.md](work-rules/roadmap.md) | 단계별 로드맵과 검증 체크리스트 |
 | [work-rules/agent_workflow.md](work-rules/agent_workflow.md) | 멀티 에이전트 협업 단계와 산출물 |
-| [decisions/](decisions/) | ADR-001~017, 미정 항목 목록 |
+| [decisions/](decisions/) | ADR-001~018, 미정 항목 목록 |
