@@ -106,3 +106,21 @@ bash src/web/scripts/run.sh start        # APP_PORT=9120 (.ports.env.local)
 ### 못 한 것
 - 🟡 **기록 실패 때 결제 응답 지연** (`api/pay/[id]/route.ts`, `db.ts` `busy_timeout = 3000`): 다른 연결이 DB를 잠그면 시도 기록이 실패하기까지 최대 3초 결제 응답이 늦어진다 (Codex 실측 3,006ms). 이번 범위 밖 — 시도 기록만 짧은 잠금 대기를 쓰거나 응답 뒤로 미루는 것을 후속으로
 - Phantom 실기기 확인은 여전히 안 함 (병합 뒤 촬영 리허설 때)
+
+## 4f 재검수 수정 (2026-12-08, Claude, Orca task `task_bad96122ba97`)
+
+근거: [Codex 4f 재검수 — REJECT 🔴 1건](2026-12-08_codex_rereview-claude-web-payblock.md) (`Trymind0419/codex-review-claude-web`). 수정 커밋 `e5493ed`.
+
+### 고친 것
+- 🔴 **영수증이 첫 `paid` 응답에 고정돼 거래 링크·금고 잔액이 안 보임**
+  - `src/web/src/lib/payWatch.ts` `applyResponse`: `paid`는 여전히 `pending`으로 되돌리지 않는다. 그 뒤 같은 주문의 `paid` 응답은 새 `mergePaid`로 합친다 — 새 응답을 쓰되 영수증에서 이미 값이 있던 필드는 null로 덮어쓰지 않는다. 늦게 채워지는 `tx_signature`·`explorer_url`·`vault_balance_after`가 생기고, 순서가 뒤바뀐 링크 없는 `paid`가 와도 사라지지 않는다
+  - `MerchantView.tsx`는 그대로 (`viewOf(watch).receipt`를 쓰므로 자동 반영)
+- 🟡 `src/web/src/lib/server/attempts.ts` `safeDetails`: `field` 키를 자료형 검사보다 먼저 허용 목록으로 본다 — `{field: 42}`·`{field: false}`도 버린다
+- ADR-016 #5 문구 보강 (이후 `paid`로 영수증 갱신, null로 덮어쓰지 않음)
+
+### 확인 방법
+- `cd src/web && bun run typecheck && bun run test && bun run build` → tsc 오류 0, **38/38 통과**(새 1: `pay-watch.test.ts` "링크 없는 paid → 링크 있는 paid → 늦은 pending" — 링크·서명·금고 잔액이 생기고, 늦은 pending과 늦은 링크 없는 paid 뒤에도 유지, 60초 팝업 없음 / `pay-attempts.test.ts`에 `field` 숫자·참거짓 검사 추가), 빌드 성공
+- 브라우저 재현은 이번엔 안 함 (순수 함수 테스트로 장면을 그대로 검사). devnet 거래 0건, 리셋 안 함, 메인 9100·터널 건드리지 않음
+
+### 못 한 것
+- 위 "4f 검수 수정 → 못 한 것" 그대로 (기록 실패 때 결제 응답 지연, Phantom 실기기)
