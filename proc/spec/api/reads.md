@@ -35,7 +35,8 @@
 | 항목 | 규칙 |
 |---|---|
 | 허용 메서드 | `sendTransaction`(서명된 거래 전송, preflight 켬), `getSignatureStatuses`(확정 확인), `getTransaction`(실패 로그), `simulateTransaction`(거절 확인 버튼 — 서명하지 않은 거래를 보내지 않고 시뮬레이션만, [solana_pay §6](solana_pay.md)). 그 밖은 JSON-RPC `-32601` |
-| 인자 | `params`는 1~2개 배열. 거래 문자열 2,000자 이하, 서명 문자열 100자 이하, `getSignatureStatuses`는 서명 1~10개. `simulateTransaction`의 설정은 객체이고 키는 `encoding`·`sigVerify`·`replaceRecentBlockhash`·`commitment`·`minContextSlot`만 받는다 (`accounts` 등은 거절). 틀리면 `-32602` |
+| `simulateTransaction` 범위 | ① 서버의 `DEMO_SKIP_PRECHECK`가 `true`일 때만 (아니면 `-32601`). ② **서버가 120초 안에 발급한 결제 거래만**: 직렬화된 거래의 메시지 바이트 SHA-256이 `order_attestations.message_sha256`에 있어야 한다 (아니면 `-32602`). ③ 요청의 설정 값은 upstream에 보내지 않고 서버가 `{ encoding: "base64", sigVerify: false, replaceRecentBlockhash: false, commitment: "confirmed" }`로 덮어써 보낸다. 요청 설정은 객체이고 키는 `encoding`(`base64`만)·`sigVerify`·`replaceRecentBlockhash`·`commitment`·`minContextSlot`만 받는다 (`accounts`·`innerInstructions` 등은 `-32602`). 코드: `lib/server/rpcGuard.ts`, 테스트 `tests/rpc-guard.test.ts` |
+| 인자 | `params`는 1~2개 배열. 거래 문자열 2,000자 이하(시뮬레이션은 base64), 서명 문자열 100자 이하, `getSignatureStatuses`는 서명 1~10개. 틀리면 `-32602`. upstream에는 요청 원문이 아니라 검사한 요청을 다시 직렬화해 보낸다 |
 | 크기·묶음 | 본문 16KB 이하(넘으면 413), 묶음 1~5건(아니면 400) |
 | 빈도 | 클라이언트(터널은 `cf-connecting-ip`, 로컬은 하나)당 1분 120건. 넘으면 429 + `-32005` |
 | 시간 | upstream 15초. 넘거나 연결 실패면 502 + `-32603` "네트워크 오류입니다" |

@@ -95,4 +95,20 @@ node src/web/scripts/smoke-demo-sign.mjs src/web   # (저장소 루트, 서버 �
   - `cd src/web && node --import tsx scripts/smoke-probe-sim.mts "$PWD" http://127.0.0.1:9120 tourist_2 1796690625724000` (서버 `DEMO_SKIP_PRECHECK=true`): 예산 충분 주문 → `ok` · 3초 주문 만료 뒤 → `6001` "주문이 만료되었습니다" · 이미 결제된 주문 → `already in use`(이 주문의 `order_record`) "이미 결제된 주문입니다" · 중계로 나간 메서드는 `simulateTransaction`뿐 · 주문은 `pending` 그대로. 5줄 모두 OK.
   - Orca 브라우저 (`localhost:9120/tourist/pay/<B 1,000 주문>`, 데모 관광객 2, 조회 응답만 `budget_short`로 고정 → 버튼을 누르는 순간 해제해 "그사이 예산 회복"을 재현): "보상 없이 결제" 제안 화면에서 거절 확인 버튼 → 서버 요청은 `POST /api/pay` 1건 + `POST /api/rpc` 1건, **`/api/demo/sign` 0건·`sendTransaction` 0건**, 화면은 안내 배너 + "1,000원 결제" 버튼(`ready`), 주문 `pending` 그대로.
 - 못 한 것: 프로그램 `6002`(예산 부족) 거절을 시뮬레이션으로 직접 보지는 않았다 (금고를 광고비 아래로 줄여야 해 devnet 상태가 바뀐다). 오류 번호 → 문구 변환은 전송 경로와 같은 `describeFailure`를 쓴다. 촬영 전 리허설에서 가게 금고를 줄인 뒤 한 번 확인한다.
-- 함정: 이 점검 중 Orca 브라우저 탭 하나가 dev 서버와 새로고침 루프에 빠져(약 0.25초마다 "Compiled → 페이지 재요청", 화면은 머리글만) 결과를 볼 수 없었다. 그 탭을 닫자 멈췄고, 새 탭에서는 같은 코드가 정상으로 그려졌다. 같은 증상이면 탭을 닫고 새로 연다.
+- 함정(브라우저): 이 점검 중 Orca 브라우저 탭 하나가 dev 서버와 새로고침 루프에 빠져(약 0.25초마다 "Compiled → 페이지 재요청", 화면은 머리글만) 결과를 볼 수 없었다. 그 탭을 닫자 멈췄고, 새 탭에서는 같은 코드가 정상으로 그려졌다. 같은 증상이면 탭을 닫고 새로 연다.
+
+## 최종 확인 후속 — RPC 시뮬레이션 중계 범위 (f66dc8a 지적)
+
+- 검수 결과 파일: `~/orca/workspaces/solana_proj/codex-review-claude-web/proc/state/handoffs/2026-12-08_codex_confirm-claude-web-f66dc8a.md` §🔴 (판정 REJECT 🔴 1건. 거절 확인 버튼의 서명·전송, 조건 재승인, 데모 서명 경계, RPC 단건·묶음은 해결·통과).
+- 지적: `/api/rpc`의 `simulateTransaction`이 설정 키만 보고 요청 원문을 upstream에 넘겼다. 터널로도 `sigVerify: true`·`replaceRecentBlockhash: true`가 그대로 갔고, 서버가 발급하지 않은 아무 거래나 우리 RPC 키로 시뮬레이션할 수 있었다.
+- 처리: **고침** (Codex 제안 세 가지 모두).
+  1. 서버의 `DEMO_SKIP_PRECHECK`가 `true`일 때만 허용, 아니면 `-32601`.
+  2. 서버가 120초 안에 발급한 결제 거래만: 직렬화된 거래에서 메시지 바이트(shortvec 서명 수 + 64바이트 × n 뒤)를 꺼내 SHA-256 → `order_attestations.message_sha256`(`POST /api/pay`가 남김)에 있어야 한다. 아니면 `-32602`.
+  3. 요청 설정 값은 버리고 `{ encoding: "base64", sigVerify: false, replaceRecentBlockhash: false, commitment: "confirmed" }`로 덮어쓴다. upstream에는 원문 대신 검사한 요청을 다시 직렬화해 보낸다 (묶음 모양·id 유지). `accounts`·`innerInstructions`·배열 설정·`encoding` base64 외·2,000자 초과는 그대로 `-32602`.
+- 바뀐 곳: `src/web/src/lib/server/rpcGuard.ts`(새 파일, `checkSimulate`·`wireMessageBytes`), `src/web/src/app/api/rpc/route.ts`, `src/web/tests/rpc-guard.test.ts`(새 테스트 7개), 명세 [reads §0](../../spec/api/reads.md)(범위 행 추가), [solana_pay §6](../../spec/api/solana_pay.md)(한 줄 — 서버가 설정을 강제한다는 연결).
+- 확인 (2026-12-08, devnet 새 거래 0건, `demo:reset` 안 함):
+  - `bun run typecheck` 오류 없음, `bun run test` 17개 통과(기존 10 + 새 7), `bun run build` 성공.
+  - 단위 테스트: 직렬화 거래의 메시지 해시 = `serializeMessage()` 해시(서명 칸과 무관) · 요청이 `sigVerify`·`replaceRecentBlockhash`를 `true`로 보내도 결과 설정은 `false` · 설정 없어도 서버 설정을 붙임 · 스위치 꺼짐 `-32601` · 발급 안 된 거래 `-32602` · `accounts`·`innerInstructions`·배열 설정·base58·3개 인자·2,004자·base64 아님·숫자·빈 배열·문자열 `-32602` · 잘린 거래 거절.
+  - 실서버(스위치 켬): 발급 거래 + `{sigVerify: true, replaceRecentBlockhash: true}` → 200·`err: null` (그대로 갔다면 upstream이 두 옵션 동시 사용이나 빈 관광객 서명으로 거절했을 것) · 터널 헤더(`cf-connecting-ip`·`cf-ray`)로 같은 요청 → 200·`err: null` · 발급 안 된 거래(터널 헤더) → `-32602` "서버가 방금 발급한 결제 거래만 시뮬레이션합니다" · 묶음(시뮬레이션 + `getSignatureStatuses`) 200·id 10·11 유지 · `accounts` → `-32602` · 주문 `pending` 그대로. `scripts/smoke-probe-sim.mts` 5/5 OK 그대로.
+  - 실서버(스위치 끔): 발급 거래 시뮬레이션 → `-32601`, `getSignatureStatuses`는 200.
+- 안 고친 것: Codex 문서의 🟡 두 항목(`route.ts`의 응답 `scrub()` 문자열 가림, `smoke-demo-sign.mjs` 상대 경로)은 이번 지시 범위(🔴 1건만) 밖이라 그대로 두었다.

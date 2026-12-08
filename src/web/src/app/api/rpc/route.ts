@@ -1,15 +1,15 @@
 import { NextResponse } from "next/server";
+import { nowSec } from "@/lib/server/db";
 import { NO_STORE, scrub } from "@/lib/server/http";
 import { handle } from "@/lib/server/route";
+import { checkSimulate, SIM_ISSUED_TTL_SEC } from "@/lib/server/rpcGuard";
 
 export const dynamic = "force-dynamic";
 
 // 브라우저용 RPC 중계 (reads §0). devnet RPC 주소(키 포함)는 서버에만 있다.
 // 화면(lib/client/chain.ts)이 실제로 부르는 메서드만 통과시킨다: 전송, 서명 상태, 실패 로그 조회,
-// 거절 확인 버튼의 시뮬레이션(보내지 않음).
+// 거절 확인 버튼의 시뮬레이션(보내지 않음 — 시연 스위치·서버 발급 거래·고정 설정만, lib/server/rpcGuard.ts).
 const ALLOWED = new Set(["sendTransaction", "getSignatureStatuses", "getTransaction", "simulateTransaction"]);
-// simulateTransaction 설정에서 받는 키. accounts(계정 내용 덤프)처럼 응답을 키우는 옵션은 받지 않는다.
-const SIM_CONFIG_KEYS = new Set(["encoding", "sigVerify", "replaceRecentBlockhash", "commitment", "minContextSlot"]);
 const MAX_BODY_BYTES = 16 * 1024; // 거래 1건(1,232바이트) base64 ≈ 1.7KB
 const MAX_BATCH = 5;
 const MAX_SIGS = 10; // getSignatureStatuses 한 번에 볼 서명 수
@@ -50,13 +50,6 @@ function badParams(r: RpcReq): string | null {
   if (r.method === "sendTransaction") {
     return typeof p[0] === "string" && p[0].length <= 2_000 ? null : "거래 문자열 길이";
   }
-  if (r.method === "simulateTransaction") {
-    if (typeof p[0] !== "string" || p[0].length > 2_000) return "거래 문자열 길이";
-    if (p.length === 1) return null;
-    const c = p[1];
-    if (!c || typeof c !== "object" || Array.isArray(c)) return "설정은 객체";
-    return Object.keys(c).every((k) => SIM_CONFIG_KEYS.has(k)) ? null : "허용되지 않은 시뮬레이션 설정";
-  }
   if (r.method === "getSignatureStatuses") {
     return Array.isArray(p[0]) && p[0].length >= 1 && p[0].length <= MAX_SIGS && p[0].every((s) => typeof s === "string" && s.length <= 100)
       ? null
@@ -80,14 +73,30 @@ export const POST = handle(async (ctx, req) => {
   }
   const list: unknown[] = Array.isArray(body) ? body : [body];
   if (!list.length || list.length > MAX_BATCH) return rpcError(null, -32600, `요청은 1~${MAX_BATCH}건`, 400);
+  // 서버가 방금 발급한 결제 거래인지 (POST /api/pay가 order_attestations에 남긴 메시지 해시)
+  const isIssued = (sha: string) =>
+    Boolean(
+      ctx.db
+        .prepare(`SELECT 1 FROM order_attestations WHERE message_sha256 = ? AND signed_at >= ? LIMIT 1`)
+        .get(sha, nowSec() - SIM_ISSUED_TTL_SEC),
+    );
+  const forward: RpcReq[] = [];
   for (const item of list) {
     if (!item || typeof item !== "object" || Array.isArray(item)) return rpcError(null, -32600, "요청 형식 오류", 400);
     const r = item as RpcReq;
     if (typeof r.method !== "string" || !ALLOWED.has(r.method)) {
       return rpcError(r.id, -32601, `허용되지 않은 메서드: ${String(r.method).slice(0, 40)}`);
     }
+    if (r.method === "simulateTransaction") {
+      // 요청의 설정은 upstream에 보내지 않는다. 검사를 통과하면 서버가 정한 설정으로 바꿔 보낸다.
+      const sim = checkSimulate(r.params, { enabled: ctx.env.demoSkipPrecheck, isIssued });
+      if (!sim.ok) return rpcError(r.id, sim.code, sim.message);
+      forward.push({ ...r, params: sim.params });
+      continue;
+    }
     const why = badParams(r);
     if (why) return rpcError(r.id, -32602, `인자 오류: ${why}`);
+    forward.push(r);
   }
 
   let upstream: Response;
@@ -95,7 +104,8 @@ export const POST = handle(async (ctx, req) => {
     upstream = await fetch(ctx.env.rpcUrl, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: text,
+      // 원문이 아니라 검사한 요청을 다시 직렬화해 보낸다 (시뮬레이션 설정 덮어쓰기 반영).
+      body: JSON.stringify(Array.isArray(body) ? forward : forward[0]),
       cache: "no-store",
       signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
     });
