@@ -9,19 +9,24 @@ export function usePolling<T>(path: string | null, intervalMs: number) {
   const [loading, setLoading] = useState(false);
   const pathRef = useRef(path);
   pathRef.current = path;
+  // 요청 번호: 응답이 늦게 도착해도(앞 요청이 뒤 요청보다 늦게 끝남) 더 새 요청의 결과를 덮어쓰지 않는다 (Codex 4f).
+  const issued = useRef(0);
+  const applied = useRef(0);
 
   const reload = useCallback(async () => {
     const p = pathRef.current;
     if (!p) return;
+    const my = ++issued.current;
     setLoading(true);
     try {
       const d = await api<T>(p);
-      if (pathRef.current === p) {
+      if (pathRef.current === p && my > applied.current) {
+        applied.current = my;
         setData(d);
         setError(null);
       }
     } catch (e) {
-      if (pathRef.current === p) setError((e as Error).message);
+      if (pathRef.current === p && my > applied.current) setError((e as Error).message);
     } finally {
       setLoading(false);
     }

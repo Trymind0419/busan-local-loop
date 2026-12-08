@@ -19,9 +19,11 @@ export function shortAccount(v: unknown): string | null {
 }
 
 const BASE58_KEY = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
+/** details.field로 남길 수 있는 값: 결제 경로(buildPay·getOrderRow)가 실제로 넘기는 상수만 (Codex 4f 🟡). 나머지는 버린다. */
+const FIELD_ALLOW = new Set(["account", "order_id"]);
 
 /**
- * 기록·응답에 넣을 details만 남긴다 (ADR-016 #3): 숫자·참거짓·`field`는 그대로, 공개키 모양 문자열은 줄이고,
+ * 기록·응답에 넣을 details만 남긴다 (ADR-016 #3): 숫자·참거짓과 허용 목록의 `field`는 그대로, 공개키 모양 문자열은 줄이고,
  * 나머지 문자열(RPC 오류 원문 `cause`, URL 등)과 객체는 버린다.
  */
 export function safeDetails(d: Record<string, unknown> | undefined): Record<string, unknown> {
@@ -29,7 +31,9 @@ export function safeDetails(d: Record<string, unknown> | undefined): Record<stri
   for (const [k, v] of Object.entries(d ?? {})) {
     if (typeof v === "number" && Number.isFinite(v)) out[k] = v;
     else if (typeof v === "boolean") out[k] = v;
-    else if (typeof v === "string" && k === "field" && v.length <= 40) out[k] = v;
+    else if (k === "field") {
+      if (typeof v === "string" && FIELD_ALLOW.has(v)) out[k] = v;
+    }
     else if (typeof v === "string" && BASE58_KEY.test(v)) {
       const s = shortAccount(v);
       if (s) out[k] = s;

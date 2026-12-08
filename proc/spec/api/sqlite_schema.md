@@ -130,7 +130,7 @@ CREATE TABLE IF NOT EXISTS order_pay_attempts (
   kind      TEXT    NOT NULL CHECK (kind IN ('rejected', 'issued')),
   code      TEXT,                                        -- rejected: 오류 코드, issued: NULL
   message   TEXT    NOT NULL,                            -- scrub() 뒤 200자 이내
-  details   TEXT    NOT NULL DEFAULT '{}',               -- JSON (숫자·참거짓·field만, 공개키는 줄임)
+  details   TEXT    NOT NULL DEFAULT '{}',               -- JSON (숫자·참거짓·field(account·order_id)만, 공개키는 줄임)
   account   TEXT,                                        -- 줄인 지갑 주소 "앞4…뒤4" (전체 주소를 넣지 않는다)
   at        INTEGER NOT NULL,
   CHECK ((kind = 'rejected') = (code IS NOT NULL))

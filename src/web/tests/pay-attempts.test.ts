@@ -126,7 +126,12 @@ test("safeDetails / shortAccount", () => {
   assert.equal(shortAccount(k), `${k.slice(0, 4)}…${k.slice(-4)}`);
   assert.equal(shortAccount(123), null);
   assert.equal(shortAccount("nope"), null);
-  assert.deepEqual(safeDetails({ a: 1, b: true, c: "text", d: NaN, field: "amount" }), { a: 1, b: true, field: "amount" });
+  assert.deepEqual(safeDetails({ a: 1, b: true, c: "text", d: NaN, field: "account" }), { a: 1, b: true, field: "account" });
+  assert.deepEqual(safeDetails({ field: "order_id" }), { field: "order_id" });
+  // field는 허용 목록(account·order_id)만 — 임의 문자열·전체 공개키는 버린다 (Codex 4f 🟡)
+  assert.deepEqual(safeDetails({ field: "amount" }), {});
+  assert.deepEqual(safeDetails({ field: "아무 말이나 넣은 문자열" }), {});
+  assert.deepEqual(safeDetails({ field: k }), {});
   assert.deepEqual(safeDetails(undefined), {});
 });
 

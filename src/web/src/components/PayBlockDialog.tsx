@@ -17,6 +17,7 @@ export function PayBlockDialog({
   onClose,
   actions = [],
   testId = "pay-block-dialog",
+  fallbackFocus,
 }: {
   /** null이면 닫힘 */
   copy: BlockCopy | null;
@@ -24,6 +25,8 @@ export function PayBlockDialog({
   /** 닫기 말고 더 둘 버튼 (예: 영수증 보기, 다시 띄우지 않기) */
   actions?: PayBlockAction[];
   testId?: string;
+  /** 닫을 때 원래 자리가 사라졌으면 포커스를 줄 요소 (닫힌 뒤 화면 기준으로 찾는다) */
+  fallbackFocus?: () => HTMLElement | null;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const closeBtn = useRef<HTMLButtonElement>(null);
@@ -45,9 +48,14 @@ export function PayBlockDialog({
       closeBtn.current?.focus();
     } else if (!open && d.open) {
       d.close();
-      returnFocus.current?.focus?.();
+      // 열 때의 자리로 돌아간다. 그 요소가 사라졌거나(결제 버튼이 서명 상태로 바뀜) 비활성·body면 대체 대상(재시도 버튼·제목)으로.
+      const back = returnFocus.current;
+      const usable =
+        back && back !== document.body && back.isConnected && !(back as HTMLButtonElement).disabled && back.getClientRects().length > 0;
+      (usable ? back : fallbackFocus?.())?.focus?.();
       returnFocus.current = null;
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
   return (

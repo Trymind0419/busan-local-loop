@@ -27,6 +27,15 @@ type Phase =
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+/** 팝업을 닫을 때 원래 버튼이 사라졌으면(결제 버튼 → 서명 상태) 재시도·결제 버튼, 없으면 가게 이름 제목으로 포커스. */
+function payFallbackFocus(): HTMLElement | null {
+  for (const id of ["pay-retry-btn", "pay-btn", "pay-no-reward-btn", "pay-attempt-btn"]) {
+    const el = document.querySelector<HTMLButtonElement>(`[data-testid="${id}"]`);
+    if (el && !el.disabled) return el;
+  }
+  return document.querySelector<HTMLElement>('[data-testid="pay-merchant"]');
+}
+
 export function PayView({ orderId }: { orderId: string }) {
   const { config } = useAppConfig();
   const { signer, demoKey, setDemoKey, demoChoices } = useSigner("tourist");
@@ -273,7 +282,7 @@ export function PayView({ orderId }: { orderId: string }) {
           <div className="spread">
             <div>
               <div className="muted small">결제할 가게</div>
-              <h1 data-testid="pay-merchant">{o.merchant_name}</h1>
+              <h1 data-testid="pay-merchant" tabIndex={-1}>{o.merchant_name}</h1>
             </div>
             <div className="stack" style={{ alignItems: "flex-end", gap: 2 }}>
               <span className="muted small">주문 {o.order_id.slice(-6)}</span>
@@ -362,7 +371,7 @@ export function PayView({ orderId }: { orderId: string }) {
             <div className="stack" data-testid="rejected">
               <div className="banner bad">{phase.text}</div>
               {phase.retry && o.status === "pending" && (
-                <button className="btn block ghost" disabled={!signer} onClick={() => pay(false)}>
+                <button className="btn block ghost" disabled={!signer} onClick={() => pay(false)} data-testid="pay-retry-btn">
                   다시 시도
                 </button>
               )}
@@ -399,7 +408,7 @@ export function PayView({ orderId }: { orderId: string }) {
           )}
         </section>
       )}
-      <PayBlockDialog copy={block} onClose={() => setBlock(null)} />
+      <PayBlockDialog copy={block} onClose={() => setBlock(null)} fallbackFocus={payFallbackFocus} />
     </main>
   );
 }

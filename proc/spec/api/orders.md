@@ -191,7 +191,7 @@ Phantom은 서버 거절 이유를 보여 주지 않는다. 그래서 QR을 띄�
 | `kind` | `rejected`(서버가 거절, [solana_pay §7](solana_pay.md)의 오류 응답) · `issued`(거래를 발급해 지갑에 보냄 — 손님 휴대폰에 승인 화면이 떴다) |
 | `code` | `rejected`: 오류 코드 ([README §2](README.md)) · `issued`: `null` |
 | `message` | `rejected`: 서버 오류 문구 · `issued`: 지갑에 보낸 `message` (`광안리 파도 카페 30,000원 · 예상 적립 포인트 600`) |
-| `details` | `rejected`: 오류의 `details` 중 숫자·참거짓·`field`만 (공개키는 줄이고, RPC 원문·URL은 버린다) · `issued`: `{on_course, expect_reward}` |
+| `details` | `rejected`: 오류의 `details` 중 숫자·참거짓과 `field`(값이 `account`·`order_id`일 때만)만 (공개키는 줄이고, RPC 원문·URL·그 밖의 문자열은 버린다) · `issued`: `{on_course, expect_reward}` |
 | `at` | 서버 기록 시각 (unix 초) |
 | `account` | 요청의 지갑 주소를 줄인 값 (`앞 4자…뒤 4자`). 형식이 틀렸으면 `null` |
 

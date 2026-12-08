@@ -4,6 +4,7 @@
 import type { ErrorCode } from "@/lib/server/http";
 import type { LastAttempt } from "@/lib/types";
 import { won } from "@/lib/client/util";
+import { ISSUED_TIMEOUT_SEC } from "@/lib/payWatch";
 
 export type Viewer = "merchant" | "tourist";
 
@@ -181,9 +182,7 @@ export function attemptCopy(a: LastAttempt | null | undefined): BlockCopy | null
   return a.account ? { ...c, facts: c.facts ? `${c.facts} · 손님 지갑 ${a.account}` : `손님 지갑 ${a.account}` } : c;
 }
 
-/** 손님 휴대폰에 거래가 뜬 뒤 이 시간 동안 온체인 기록이 없으면 확인 팝업 (ADR-016 #5). */
-export const ISSUED_TIMEOUT_SEC = 60;
-
+/** 손님 휴대폰에 거래가 뜬 뒤 60초 동안 온체인 기록이 없을 때 (ADR-016 #5, 판단은 payWatch.ts). */
 export function issuedTimeoutCopy(): BlockCopy {
   return {
     title: `손님 휴대폰에 결제 내용이 뜬 지 ${ISSUED_TIMEOUT_SEC}초가 지났지만 결제가 기록되지 않았습니다`,
