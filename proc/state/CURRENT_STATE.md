@@ -2,15 +2,17 @@
 
 > 통합 담당만 고친다 (메인 폴더, 병합 뒤). 작업 브랜치의 에이전트는 이 파일을 고치지 말고 `proc/state/handoffs/`에 새 파일을 만든다 (AGENTS.md "멀티 에이전트 협업" 절).
 
-- 갱신: 2026-12-08 (Claude 지휘자, 오너 승인으로 4a 검수 `Trymind0419/codex-review-program` 병합 뒤)
+- 갱신: 2026-12-08 (오너 승인으로 3b 데모 웹과 4b 검수 결과를 `main`에 반영)
 - 예선 제출: **2026-12-09** (D-1)
 - 흐름: [agent_workflow.md](../spec/work-rules/agent_workflow.md) — Antigravity(초안) → Claude(설계) → Claude(개발) → Codex(검수)
 - 넘기는 방식: 수동(기본) 또는 Orca 오케스트레이션(선택, §4). 단계별 지시서: [`proc/plan/orchestration/`](../plan/orchestration/)
 
 ## 지금 단계
-**0~3a단계 + 4a 검수(PASS) 완료** → 진행 중 **3b Claude 웹 화면 (`Trymind0419/claude-web`)**
+**0~3b단계 및 4a·4b 검수(PASS) 완료** → **3c 브랜드·화면 시안 진행 중**
 
 ## 완료
+- **4b 웹 교차 검수 — PASS**. 웹 브랜치 `Trymind0419/claude-web`의 `8ac2dcf` 기준으로 병합 차단 결함 0건. 데모 서명 접근 제한, 보상 조건 재승인, 플랫폼 공동 서명 검증, RPC 배치와 촬영용 거절 시뮬레이션을 확인했다. 빌드·타입 검사·웹 테스트 17개 통과. [최신 최종 확인](handoffs/2026-12-08_codex_confirm-claude-web-8ac2dcf.md) · [거절 확인 브라우저 재검수](handoffs/2026-12-08_codex_rereview-claude-web-f66dc8a.md)
+- **3b 데모 웹** (`Trymind0419/claude-web`, `cd3bb21`~`8ac2dcf`). 가게·관광객·제작자 화면, Solana Pay QR·웹 결제, 스플릿 영수증과 성과 리포트를 반영했다. [작성자 인수인계](handoffs/2026-12-08_claude_web.md) · [수정·검증 기록](handoffs/2026-12-08_claude_web-fix.md)
 - **4a Codex 교차 검수 — PASS** (브랜치 `Trymind0419/codex-review-program`, 커밋 `5704a0b`, Codex GPT-6.2-Sol xhigh): 🔴 0건. 로컬 Surfpool 시나리오 20/20, Rust 7/7, TS 26/26, SBPF v3 첫 결제 66,729 CU, 미확인이던 오류 `3010`·`3012`·`4100`·`2006`·`2003` 관측. devnet 거래 0건. 결과: [2026-12-08_codex_review-claude-program.md](handoffs/2026-12-08_codex_review-claude-program.md)
 - **3a단계 광고비 금고 프로그램** (브랜치 `Trymind0419/claude-program` — Orca가 정한 이름, 커밋 `4a81e0c`~`464aef9`, 2026-12-08 `main` 병합 `68654e1`):
   - 프로그램 `src/anchor/` (명령 5개·오류 6000~6009), 공용 코드 `src/shared/` (IDL·PDA·정산·거래 조립·Token-2022 도구), 스크립트 `src/scripts/` (`seed:token`·`seed:onchain`·`demo:reset`), 테스트 `src/tests/`
@@ -57,15 +59,16 @@
 ## 막힌 것 / 준비할 것
 - ~~devnet SOL 충전~~ **해결 (2026-12-08)**: 오너가 [공식 Faucet](https://faucet.solana.com)으로 `platform` 지갑 충전, devnet 잔액 **5 SOL** 확인 ([Q-31](../spec/decisions/open_questions.md), 권장 2.5 SOL 이상). 나머지 지갑은 `seed:token`이 보충한다. CLI `solana airdrop`은 공용 RPC 한도에 걸린다
 - ~~ADR-013·014 오너 검토~~ **승인 (2026-12-08)**
-- **Phantom 실기기 확인 전**: 서버가 미리 서명한 거래의 경고·변경 여부에 따라 촬영 경로가 갈린다 ([Q-30](../spec/decisions/open_questions.md), 3b 첫 작업)
+- **Phantom 촬영 경로 확인**. 휴대폰 기본 카메라로 Solana Pay QR을 열어 가게 B의 2,000원 devnet 결제를 완료했고, 서버의 공동 서명 메시지가 유지됐다. 정상 결제는 기본 카메라 → Phantom 경로, 프로그램 거절 장면은 웹 시뮬레이션 경로를 사용한다. [실기기 점검 결과](handoffs/2026-12-08_claude_web.md)
 - **devnet 빌드는 SBPF v3만**: devnet은 v0·v1 `.so`를 거절한다. 기본 Solana 3.1.10 도구로는 v3를 못 만들어 Solana 4.4.2 도구로 빌드·배포한다 (`SBF_ARCH=v3 SBF_BIN_DIR=<solana 4.x>/bin`). 빠뜨리면 로컬에서만 되는 v0가 나온다. 4.x `cargo-build-sbf`가 공용 `~/.rustup`의 `solana` 도구체인 링크를 v1.57로 바꿨다 (다른 작업대에도 영향)
 - **devnet RPC**: 공용 `api.devnet.solana.com`은 이 PC를 `429`로 막는다. 오너가 준 Helius devnet 주소를 메인·작업대 `.env`의 `DEVNET_RPC_URL`에 넣었다 (git 제외, 작업대 준비 때 복사됨). 키는 출력·커밋·브라우저 번들에 넣지 않는다. 해커톤 뒤 키 재발급 권장 (세션 기록에 노출됨)
 - 3a 못 한 것 → 4a 검수에서 확인 완료 (v3 CU 66,729, 오류 5개 관측), 3a 보강 `d51fa98`에서 시나리오 테스트로 고정 (7종)
-- **4b 검수 때 함께 볼 것**: `d51fa98`의 `2003` 시험은 Surfpool 치트코드(`surfnet_setAccount`)로 `Config`를 잠깐 지웠다 되살린다 (치트코드는 `cluster === "localnet"`일 때만 동작)
+- **3a 검증 참고**: `d51fa98`의 `2003` 시험은 Surfpool 치트코드(`surfnet_setAccount`)로 `Config`를 잠깐 지웠다 되살린다 (치트코드는 `cluster === "localnet"`일 때만 동작)
 - **후속 (🟡 4a 개선 권장, 마감 뒤)**: ① 금액 변경 거절 시험에서 로컬 서명 오류와 RPC 오류 구분 ② 체인에서 실패한 거래의 롤백(잔액·신규 PDA) 검증 ③ 로컬 시나리오 시작 때 루프백 RPC·localnet 확인 (devnet 촬영 상태 보호 — 가장 먼저)
 
 ## 다음 할 일
-1. **3b단계 (진행 중)**: Claude `Trymind0419/claude-web` Next.js 화면 개발. 끝나면 Codex 웹 검수(4b) ([3b_claude_web.md](../plan/orchestration/3b_claude_web.md) — Phantom 실기기 점검부터, devnet 시연 2 거래 링크가 끝난 증거)
+1. **3c 브랜드·화면 시안**을 진행하고 검수한다. [3c 지시서](../plan/orchestration/3c_claude_brand.md)
+2. **촬영 준비**. 촬영 작업대에서 새 출연진으로 devnet을 초기화한 뒤 정상 결제와 거절 장면을 리허설한다. [촬영·리셋 인수인계](handoffs/2026-12-08_claude_web.md)
 
 ## 설계 선택지 (2단계에서 확정 — [ADR-013](../spec/decisions/ADR-013_온체인설계확정_계정형태_register_creator_리셋_order_id.md))
 - 정산 대기·포인트 재원·금고 토큰 계정: **PDA 토큰 계정** (`["creator_token", creator]`, `["point_reserve"]`, `["vault_token", merchant]`). 플랫폼 몫은 플랫폼 지갑 ATA
