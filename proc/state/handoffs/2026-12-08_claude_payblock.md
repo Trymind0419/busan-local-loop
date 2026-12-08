@@ -77,3 +77,32 @@ bash src/web/scripts/run.sh start        # APP_PORT=9120 (.ports.env.local)
 #    → 409 INSUFFICIENT_TOKEN, 1.5초 안에 가게 화면 팝업
 # 3) GET localhost:9120/api/orders/<주문번호> → "last_attempt": {"seq":1,"kind":"rejected","code":"INSUFFICIENT_TOKEN",...}
 ```
+
+---
+
+## 4f 검수 수정 (2026-12-08, Claude, Orca task `task_6562183c8059`)
+
+근거: [Codex 4f 검수 — REJECT 🔴 1건](2026-12-08_codex_review-claude-web-payblock.md) (`Trymind0419/codex-review-claude-web`). 수정 커밋 `ce4841a`.
+
+### 고친 것
+- 🔴 **60초 팝업이 최신 시도·결제 완료를 따라가지 않음**
+  - `src/web/src/lib/payWatch.ts` (새, React와 무관한 순수 함수): 주문 지켜보기 상태(`OrderWatch`). ① 같은 주문에서 한 번 `paid`+영수증을 보면 그 응답을 고정한다 — 늦게 도착한 `pending`이 영수증을 되돌리지 않는다 ② 시도는 `seq`가 커질 때만 새 시도 ③ 60초 팝업은 (주문, `seq`)에 묶인다: 그 `seq`가 최신 시도이고 `issued`이며 주문이 결제 전·만료 전일 때만 뜨고(`timeoutDue`), 열린 뒤에도 새 시도·결제 완료·만료가 오면 닫힌다(`timeoutValid`). 새 시도는 받은 시각부터 다시 잰다
+  - `src/web/src/lib/client/hooks.ts` `usePolling`: 요청 번호로 늦게 도착한 응답을 버린다 (4b 🟡 "가게 QR 패널 폴링 순서 보호"도 함께 해결)
+  - `src/web/src/app/merchant/MerchantView.tsx` OrderPanel: 상태·영수증·발급 줄·팝업을 `payWatch`로 정한다. 새 시도가 오면 이전 거절·60초 팝업을 닫는다
+- 🟡 `src/web/src/lib/server/attempts.ts`: `details.field`는 허용 목록(`account`·`order_id`)만 남기고, 그 밖의 값(임의 문자열·공개키)은 버린다
+- 🟡 `src/web/src/components/PayBlockDialog.tsx`: `fallbackFocus` — 닫을 때 원래 요소가 사라졌거나(`isConnected` 아님)·비활성·`body`면 대체 대상으로. 관광객 화면은 재시도 버튼(`pay-retry-btn`) → 결제 버튼 → 보상 없이 결제 → 가게 이름 제목(`tabIndex=-1`), 가게 화면은 "QR 만들기"
+- 명세 동기화: ADR-016 #3(`field` 허용 목록)·#5(paid 고정, (주문, `seq`) 묶음), `orders.md` §3.3, `sqlite_schema.md` §2.10
+
+### 확인 방법
+- `cd src/web && bun run typecheck && bun run test && bun run build` → tsc 오류 0, **37/37 통과**(새 7: `tests/pay-watch.test.ts` (가) paid 뒤 늦은 pending, (나) seq 3 팝업 뒤 seq 4·옛 seq 무시, (다) 만료가 먼저·만료 시각을 넘김·결제 완료와 60초 동시·59초에 새 거절 / `pay-attempts.test.ts`의 `field` 허용 목록 검사 추가), 빌드 성공
+- 브라우저 재현 (작업대 9120, Playwright로 `GET /api/orders/{id}` 응답을 가로채고 페이지 시계를 멈춰 `runFor`로만 진행 — Codex 4f와 같은 방식): 12/12 통과
+  - (가) 발급 → paid(영수증) → 66초 동안 pending 응답 → **영수증 유지, 60초 팝업 없음**
+  - (나) seq 3 → 61초에 팝업 → seq 4 도착 → **이전 팝업 닫힘** → 56초엔 아직 → 60초에 seq 4 팝업
+  - (다) 60초 팝업 중 결제 완료 → 닫힘 / 만료(+30초)가 먼저면 팝업 없음 / 만료(+66초) 전 팝업 → 만료 시각을 넘기면 닫힘
+  - 스크린샷 `output/design/shots/payblock-fix-seq3-timeout.png`, `payblock-fix-seq4-waiting.png` (커밋 안 함)
+- 관광객 포커스: 잔액 부족(관광객 1, 30,000원) → 결제 버튼이 DOM에서 빠진 상태로 팝업 → Esc → 포커스가 `pay-retry-btn` (통과)
+- devnet 거래 0건, 리셋 안 함, 메인 9100·터널 건드리지 않음 (9120은 끝나고 껐다)
+
+### 못 한 것
+- 🟡 **기록 실패 때 결제 응답 지연** (`api/pay/[id]/route.ts`, `db.ts` `busy_timeout = 3000`): 다른 연결이 DB를 잠그면 시도 기록이 실패하기까지 최대 3초 결제 응답이 늦어진다 (Codex 실측 3,006ms). 이번 범위 밖 — 시도 기록만 짧은 잠금 대기를 쓰거나 응답 뒤로 미루는 것을 후속으로
+- Phantom 실기기 확인은 여전히 안 함 (병합 뒤 촬영 리허설 때)
