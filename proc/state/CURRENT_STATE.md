@@ -69,7 +69,7 @@
 ## 다음 할 일
 1. **3c 브랜드·화면 시안**을 진행하고 검수한다. [3c 지시서](../plan/orchestration/3c_claude_brand.md)
 2. **촬영 준비**. 촬영 작업대에서 새 출연진으로 devnet을 초기화한 뒤 정상 결제와 거절 장면을 리허설한다. [촬영·리셋 인수인계](handoffs/2026-12-08_claude_web.md)
-   - devnet 끝 상태: 시연 1~6을 이미 돌려 관광객 1 토큰 0, 가게 A·관광객 방문 기록이 남았다 → 촬영 전 `cd src && bun run demo:reset -- --new-cast --cluster devnet` 필수 (오너 Account 1에는 시험용 SOL 0.2·토큰 15,000을 보냈고 2,000 결제 1건)
+   - devnet 끝 상태: 시연 1~6을 이미 돌려 관광객 1 토큰 0, 가게 A·관광객 방문 기록이 남았다 → 촬영 전 `cd src && bun run demo:reset -- --new-cast --cluster devnet` 필수 (오너 Account 1에는 시험용 SOL 0.2·토큰 15,000을 보냈고 2,000 결제 1건. 12:3x 오너 요청으로 플랫폼 키가 SOL 1.0·토큰 500,000을 더 보냄 → SOL 1.20·토큰 513,000, platform SOL 2.74 남음 — [거래](https://explorer.solana.com/tx/OWNER_TX_HIDDEN?cluster=devnet). 리셋은 Account 1을 건드리지 않는다)
    - **리허설 (2026-12-08 11:15~11:22, 지휘자, 메인 폴더 `localhost:9100`, `DEMO_SKIP_PRECHECK=true`)**: `demo:reset --new-cast --cluster devnet` 첫 devnet 실행 성공 (cast_epoch 1, 커밋 `3929163`, 옛 키는 `.keys/archive/20261208-021512/`). 이어서 시연 1~6을 데모 서명으로 모두 통과: 1 예치 100,000 · 2 30,000 → 1,200/600/1,200 신규 ([거래](https://explorer.solana.com/tx/2MHaCfvetbF7mrPB7k8HmJzUo3CPQnUEhxMycGDccF5fBaKrYYpR6vTR8FNzHK5ypbztDEFW6LxSD9PWGVN79Py3?cluster=devnet)) · 3 변조 "공동 서명 검증 실패", 3초 주문 "프로그램이 거절함 6001" · 4 5,000 → 200/100/200 재방문 2회차 · 5 플랫폼 키 `6006` 거절(누적 1,400 그대로) 뒤 가게 전액 96,500 인출 · 6 금고 0이면 A 추천 제외 → 3,000 예치로 복귀 · 제작자 화면 1,400원 2건. 서버 오류 로그 0
    - **리허설에서 찾은 것**: 시연 3 "같은 QR 재결제"를 관광객 1로 하면 잔액(10,000 < 30,000) 때문에 "결제 토큰이 부족합니다"가 먼저 나온다 → 촬영은 별도 소액 주문(예: 관광객 2·1,000원)을 결제한 뒤 그 주문으로 재결제 거절을 찍는다. 가게 B 금고는 49,800 (오너 Phantom 2,000 결제 영향, seed 50,000과 200 차이)
    - 리허설로 devnet 상태가 다시 쌓였다 → **촬영 직전에 `demo:reset --new-cast --cluster devnet`을 한 번 더** 돌린다. 키가 바뀌므로 각 작업대의 `.keys/` 사본은 낡는다 (촬영은 메인 폴더에서)
