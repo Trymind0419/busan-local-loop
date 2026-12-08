@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-8 -8 472 116" width="472" height="116" role="img" aria-label="로컬 루프">
+  <!-- 워드마크 「로컬 루프」 (어두운 배경용, 흰 선). 모양은 logo-wordmark.svg와 같다 -->
+  <g fill="none" stroke="#FFFFFF" stroke-width="12" stroke-linecap="round" stroke-linejoin="round">
+    <!-- 로 -->
+    <g>
+      <path d="M16 5H84V25H16V45H84"/>
+      <path d="M50 65V89"/>
+      <path d="M6 89H94"/>
+    </g>
+    <!-- 컬 -->
+    <g transform="translate(110 0)">
+      <path d="M6 5H40V40M8 23H40"/>
+      <path d="M82 2V44M60 23H82"/>
+      <path d="M14 60H86V78H14V96H86"/>
+    </g>
+    <!-- 루 -->
+    <g transform="translate(246 0)">
+      <path d="M16 5H84V24H16V43H84"/>
+      <path d="M6 60H94"/>
+      <path d="M50 60V97"/>
+    </g>
+    <!-- 프 -->
+    <g transform="translate(356 0)">
+      <path d="M12 5H88"/>
+      <path d="M10 54H90"/>
+      <path d="M34 5V54M66 5V54"/>
+      <path d="M6 89H94"/>
+    </g>
+  </g>
+</svg>

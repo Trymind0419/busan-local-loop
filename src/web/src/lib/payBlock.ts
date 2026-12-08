@@ -3,7 +3,7 @@
 // 브라우저·서버 공용 (서버 모듈은 타입만 가져온다).
 import type { ErrorCode } from "@/lib/server/http";
 import type { LastAttempt } from "@/lib/types";
-import { won } from "@/lib/client/util";
+import { SERVER_UNREACHABLE, won } from "@/lib/client/util";
 import { ISSUED_TIMEOUT_SEC } from "@/lib/payWatch";
 
 export type Viewer = "merchant" | "tourist";
@@ -162,10 +162,25 @@ export const PAY_BLOCK_COPY: Record<ErrorCode, CopyFn> = {
   }),
 };
 
+/**
+ * 서버나 devnet 중계(/api/rpc)에 닿지 못했을 때 (게이트웨이 HTML 502, fetch 실패, 중계 502·429).
+ * 체인의 거절과 구분하고, 서버 오류 원문(HTML·RPC 주소)은 싣지 않는다 (4c 검수 🔴2).
+ */
+export function unreachableCopy(v: Viewer): BlockCopy {
+  return {
+    title: "서버에 잠시 연결할 수 없습니다",
+    facts: "결제 서버나 devnet 중계가 응답하지 않았습니다. 프로그램이 거절한 것은 아닙니다",
+    action: v === "merchant" ? `잠시 뒤 ${again(v)}` : "잠시 뒤 다시 결제해 주세요. 그사이 결제가 확인되면 이 화면이 영수증으로 바뀝니다",
+    tone: "warn",
+    code: SERVER_UNREACHABLE,
+  };
+}
+
 /** 오류 코드 + details → 팝업 문구. 모르는 코드(HTTP_500 등)는 서버 문구를 그대로 쓴다. */
 export function payBlockCopy(code: string, details: Details = {}, viewer: Viewer = "merchant", message = ""): BlockCopy {
   const fn = (PAY_BLOCK_COPY as Record<string, CopyFn | undefined>)[code];
   if (fn) return { ...fn(details, viewer, message), code };
+  if (code === SERVER_UNREACHABLE) return unreachableCopy(viewer); // 화면 전용 코드 (lib/client/util.ts api())
   return {
     title: "결제가 진행되지 않았습니다",
     facts: message ? message.slice(0, 120) : null,
@@ -221,6 +236,7 @@ export function txFailureCopy(f: { kind: string; text: string; code: number | nu
     no_token: "INSUFFICIENT_TOKEN",
   };
   if (f.kind === "user_rejected" || f.kind === "budget" || f.kind === "blockhash") return null;
+  if (f.kind === "unreachable") return unreachableCopy("tourist"); // 연결 실패는 "프로그램이 거절" 팝업으로 보이지 않는다
   const mapped = byKind[f.kind];
   if (mapped) {
     const c = payBlockCopy(mapped, {}, "tourist");

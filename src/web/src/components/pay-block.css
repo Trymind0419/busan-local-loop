@@ -1,74 +1,82 @@
-/* 결제 막힘 팝업 (PayBlockDialog, ADR-016). globals.css의 색 변수만 빌려 쓴다 — 디자인 작업(3c)이 변수를 바꾸면 따라간다. */
+/* 결제 막힘 팝업 (PayBlockDialog, ADR-016). 3c 디자인 토큰(globals.css)을 쓴다. 동작은 PayBlockDialog.tsx 그대로. */
 .pb-dialog {
   border: none;
   padding: 0;
-  border-radius: var(--radius, 14px);
+  border-radius: var(--r-lg, 20px);
   width: min(440px, calc(100vw - 32px));
-  background: var(--card, #fff);
-  color: var(--ink, #15202b);
-  box-shadow: 0 24px 60px rgba(15, 25, 40, 0.28);
-  border-top: 5px solid var(--bad, #c0352b);
+  background: var(--paper, #fff);
+  color: var(--ink, #0a1424);
+  box-shadow: var(--shadow-phone, 0 50px 90px -40px rgba(10, 20, 36, 0.55)), 0 0 0 1px rgba(10, 20, 36, 0.06);
+  font-family: var(--font, sans-serif);
 }
-.pb-dialog.warn {
-  border-top-color: var(--warn, #b45309);
+.pb-dialog[open] {
+  animation: pb-in var(--dur, 0.35s) var(--ease, ease-out);
 }
 .pb-dialog::backdrop {
-  background: rgba(15, 25, 40, 0.45);
+  background: rgba(4, 11, 24, 0.5);
+  backdrop-filter: blur(2px);
+}
+@keyframes pb-in {
+  from { opacity: 0; transform: translateY(10px) scale(0.98); }
+  to { opacity: 1; transform: none; }
 }
 .pb-body {
-  padding: 20px 22px 16px;
+  padding: 24px 24px 18px;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 14px;
 }
 .pb-head {
   display: flex;
   align-items: flex-start;
-  gap: 10px;
+  gap: 12px;
 }
 .pb-icon {
-  flex: 0 0 28px;
-  height: 28px;
+  flex: 0 0 32px;
+  height: 32px;
   border-radius: 50%;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   font-weight: 800;
+  font-size: 17px;
   color: #fff;
-  background: var(--bad, #c0352b);
+  background: var(--bad, #c7362b);
 }
 .pb-dialog.warn .pb-icon {
-  background: var(--warn, #b45309);
+  background: var(--warn-fill, #f5a524);
+  color: var(--night-2, #0e2440);
 }
 .pb-title {
-  margin: 0;
-  font-size: 1.08rem;
+  margin: 4px 0 0;
+  font-size: var(--fs-lg, 17px);
   line-height: 1.4;
   font-weight: 800;
+  letter-spacing: -0.02em;
 }
 .pb-desc {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 10px;
 }
 .pb-desc p {
   margin: 0;
-  line-height: 1.5;
+  line-height: 1.55;
 }
 .pb-facts {
   font-weight: 700;
   font-variant-numeric: tabular-nums;
-  padding: 10px 12px;
-  border-radius: 10px;
-  background: var(--bad-soft, #fdeceb);
-  color: var(--bad, #c0352b);
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--bad-soft, #fdeceA);
+  color: var(--bad, #c7362b);
 }
 .pb-dialog.warn .pb-facts {
-  background: var(--warn-soft, #fff4e0);
-  color: var(--warn, #b45309);
+  background: var(--warn-soft, #fff4db);
+  color: var(--warn, #8f5200);
 }
 .pb-action {
-  color: var(--ink, #15202b);
+  color: var(--ink-2, #465265);
 }
 .pb-foot {
   display: flex;
@@ -76,12 +84,15 @@
   justify-content: space-between;
   gap: 10px;
   flex-wrap: wrap;
-  border-top: 1px solid var(--line, #e2e7ee);
-  padding-top: 12px;
+  border-top: 1px solid var(--line-2, #eef1f5);
+  padding-top: 14px;
 }
 .pb-code {
-  font-size: 0.75rem;
-  color: var(--muted, #5b6876);
+  font-family: var(--font-mono, monospace);
+  font-size: 11.5px;
+  color: var(--muted, #667180);
+  background: none;
+  padding: 0;
 }
 .pb-buttons {
   display: flex;
@@ -89,21 +100,29 @@
   flex-wrap: wrap;
   justify-content: flex-end;
 }
-/* QR 아래 상태 한 줄 (issued) */
+/* QR 아래 상태 한 줄 (issued: 손님 휴대폰에 결제 내용이 뜸) */
 .pb-status {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 10px 12px;
-  border-radius: 10px;
-  background: var(--brand-soft, #e6f0fb);
-  color: var(--brand, #0b5cad);
+  justify-content: center;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--blue-soft, #e8f0fc);
+  color: var(--night-2, #0e2440);
   font-weight: 700;
-  font-size: 0.9rem;
+  font-size: var(--fs-sm, 13.5px);
   width: 100%;
 }
+.pb-status .spin {
+  color: var(--blue, #1559b8);
+}
 .pb-status-sub {
-  font-weight: 600;
-  opacity: 0.8;
-  white-space: nowrap;
+  display: block;
+  font-weight: 500;
+  color: var(--ink-2, #465265);
+  font-variant-numeric: tabular-nums;
+}
+@media (prefers-reduced-motion: reduce) {
+  .pb-dialog[open] { animation: none; }
 }

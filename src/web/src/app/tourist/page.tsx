@@ -3,8 +3,9 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { TopBar } from "@/components/TopBar";
-import { WalletBar } from "@/components/WalletBar";
+import { DemoTools, WalletBar } from "@/components/WalletBar";
 import { useSigner } from "@/components/Providers";
+import { COURSE_HERO, shopThumb } from "@/components/art";
 import type { Course } from "@/lib/types";
 import { api, num, won } from "@/lib/client/util";
 import { usePolling } from "@/lib/client/hooks";
@@ -48,120 +49,153 @@ export default function TouristPage() {
 
   const min = courses.data?.min_recommend_balance ?? 3000;
   const selected = sel.data?.course_id ?? null;
+  const orderOk = /^\d+$/.test(orderInput);
 
   return (
-    <main className="page narrow">
+    <>
       <TopBar active="tourist" />
-      <div className="card" style={{ marginBottom: 12 }}>
-        <WalletBar
-          signer={signer}
-          demoKey={demoKey}
-          setDemoKey={setDemoKey}
-          demoChoices={demoChoices}
-          hint="코스를 고를 때와 결제할 때 같은 지갑을 써야 보상이 붙습니다"
-        />
-      </div>
-
-      {courses.data?.courses.map((c) => {
-        const on = selected === c.id;
-        const shown = c.stops.filter((s) => s.recommended);
-        const hidden = c.stops.filter((s) => !s.recommended);
-        return (
-          <section className="card stack" key={c.id} data-testid="course-card">
-            <div className="spread">
-              <div>
-                <h2>{c.title}</h2>
-                <div className="muted small">
-                  {c.description} · 제작자 {c.creator.display_name}
-                </div>
-              </div>
-              {wallet ? (
-                <button
-                  className={`btn ${on ? "" : "ghost"}`}
-                  disabled={busy}
-                  onClick={() => choose(on ? null : c.id)}
-                  data-testid="course-toggle"
-                >
-                  {on ? "✔ 이 코스로 여행 중" : "이 코스 선택"}
-                </button>
-              ) : (
-                <span className="badge">지갑 연결 후 선택</span>
-              )}
-            </div>
-            {on && <div className="banner ok small">코스 가게에서 결제하면 결제액의 2%가 포인트로 적립됩니다 (가게 금고 광고비에서).</div>}
-            <h3>추천 가게 <span className="muted small">(광고 예산 {num(min)}원 이상인 가게만)</span></h3>
-            <div className="stack" data-testid="recommended-list">
-              {shown.map((s) => (
-                <div className="stop" key={s.merchant_id} data-testid={`stop-${s.merchant_id}`}>
-                  <div className="row">
-                    <span className="seq">{s.seq}</span>
-                    <div>
-                      <b>{s.name}</b>
-                      <div className="muted small">{s.category}</div>
-                    </div>
-                  </div>
-                  <div className="stack" style={{ alignItems: "flex-end", gap: 2 }}>
-                    <span className="badge on">추천</span>
-                    <span className="muted small">광고 예산 {won(s.vault_balance)}</span>
-                  </div>
-                </div>
-              ))}
-              {shown.length === 0 && <div className="muted">지금 추천할 가게가 없습니다.</div>}
-            </div>
-            {hidden.length > 0 && (
-              <div className="stack" data-testid="hidden-list">
-                <div className="muted small">예산이 부족해 추천에서 빠진 코스 가게</div>
-                {hidden.map((s) => (
-                  <div className="stop hidden-stop" key={s.merchant_id} data-testid={`hidden-${s.merchant_id}`}>
-                    <div className="row">
-                      <span className="seq">{s.seq}</span>
-                      <b>{s.name}</b>
-                    </div>
-                    <span className="muted small">광고 예산 {won(s.vault_balance)} (&lt; {num(min)})</span>
-                  </div>
-                ))}
-              </div>
-            )}
-          </section>
-        );
-      })}
-      {err && <div className="banner bad" style={{ marginTop: 10 }}>{err}</div>}
-
-      <section className="card stack" style={{ marginTop: 12 }} data-testid="wallet-summary">
-        <h2>내 지갑</h2>
-        {!wallet && <div className="muted">지갑을 연결하면 결제 토큰과 적립 포인트가 보입니다.</div>}
-        {wallet && summary.data && (
-          <>
-            <div className="stats">
-              <div className="stat">
-                <div className="v" data-testid="token-balance">{won(summary.data.token_balance)}</div>
-                <div className="k">결제 토큰 (1토큰 = 1원)</div>
-              </div>
-              <div className="stat hl">
-                <div className="v" data-testid="points-balance">{num(summary.data.points.balance)}P</div>
-                <div className="k">온체인 적립 포인트 ({summary.data.points.earn_count}회)</div>
-              </div>
-            </div>
-            <div className="muted small">수수료용 devnet SOL {summary.data.sol_balance.toFixed(4)}</div>
-            {summary.data.visits.map((v) => (
-              <div className="list-item" key={v.merchant_id}>
-                <span>{v.name}</span>
-                <span className={`badge ${v.paid_count === 1 ? "new" : "repeat"}`}>방문 {v.paid_count}회</span>
-              </div>
-            ))}
-          </>
-        )}
-      </section>
-
-      <section className="card stack" style={{ marginTop: 12 }}>
-        <h3>QR 대신 주문 번호로 열기</h3>
-        <div className="row">
-          <input type="text" placeholder="주문 번호 (전체)" value={orderInput} onChange={(e) => setOrderInput(e.target.value.trim())} />
-          <Link className={`btn ghost ${/^\d+$/.test(orderInput) ? "" : "disabled"}`} href={/^\d+$/.test(orderInput) ? `/tourist/pay/${orderInput}` : "#"}>
-            결제 화면
-          </Link>
+      <main className="page narrow">
+        <div className="wallet-line">
+          <WalletBar signer={signer} demoKey={demoKey} hint="코스를 고를 때와 결제할 때 같은 지갑을 써야 보상이 붙어요" />
         </div>
-      </section>
-    </main>
+
+        {courses.data?.courses.map((c) => {
+          const on = selected === c.id;
+          const shown = c.stops.filter((s) => s.recommended);
+          const hidden = c.stops.filter((s) => !s.recommended);
+          return (
+            <section className="course" key={c.id} data-testid="course-card">
+              <div className="course-hero" style={COURSE_HERO}>
+                <span className="eyebrow">{c.creator.display_name}의 코스</span>
+                <h1>{c.title}</h1>
+                {c.description && <p>{c.description}</p>}
+              </div>
+              <div className="course-body">
+                <div className="spread">
+                  <h2 className="sec-title">추천 가게</h2>
+                  <span className="fine">광고 예산 {num(min)}원 이상인 가게만</span>
+                </div>
+                <ol className="stops" data-testid="recommended-list">
+                  {shown.map((s) => (
+                    <li className="stop" key={s.merchant_id} data-testid={`stop-${s.merchant_id}`}>
+                      <i className="stop-seq">{s.seq}</i>
+                      <span className="thumb" style={shopThumb(s.merchant_id)} aria-hidden="true" />
+                      <div className="stop-name">
+                        <b>{s.name}</b>
+                        <span>{s.category}</span>
+                      </div>
+                      <div className="stop-budget">
+                        광고 예산
+                        <b>{won(s.vault_balance)}</b>
+                      </div>
+                    </li>
+                  ))}
+                </ol>
+                {shown.length === 0 && <p className="fine">지금 추천할 가게가 없어요.</p>}
+
+                {hidden.length > 0 && (
+                  <div className="stops-off" data-testid="hidden-list">
+                    <h3>추천에서 잠시 빠진 가게</h3>
+                    <p>광고 예산이 {num(min)}원보다 적게 남았어요. 가게가 다시 채우면 돌아와요.</p>
+                    <ol className="stops">
+                      {hidden.map((s) => (
+                        <li className="stop is-off" key={s.merchant_id} data-testid={`hidden-${s.merchant_id}`}>
+                          <i className="stop-seq">{s.seq}</i>
+                          <div className="stop-name">
+                            <b>{s.name}</b>
+                          </div>
+                          <div className="stop-budget">
+                            광고 예산
+                            <b>{won(s.vault_balance)}</b>
+                          </div>
+                        </li>
+                      ))}
+                    </ol>
+                  </div>
+                )}
+
+                {wallet ? (
+                  on ? (
+                    <div className="course-on">
+                      <div>
+                        <span className="st ok">이 코스로 여행 중</span>
+                        <p>코스 가게에서 결제하면 결제액의 2%가 포인트로 쌓여요. 가게 금고의 광고비에서 나갑니다.</p>
+                      </div>
+                      <button className="btn small quiet" disabled={busy} onClick={() => choose(null)} data-testid="course-toggle">
+                        해제
+                      </button>
+                    </div>
+                  ) : (
+                    <button className="btn block" disabled={busy} onClick={() => choose(c.id)} data-testid="course-toggle">
+                      이 코스로 여행하기
+                    </button>
+                  )
+                ) : (
+                  <p className="fine">지갑을 연결하면 이 코스를 고를 수 있어요.</p>
+                )}
+              </div>
+            </section>
+          );
+        })}
+        {err && <div className="banner bad">{err}</div>}
+
+        <section className="panel" data-testid="wallet-summary">
+          <h2 className="sec-title" style={{ marginBottom: 14 }}>
+            내 지갑
+          </h2>
+          {!wallet && <p className="fine">지갑을 연결하면 결제 토큰과 쌓인 포인트가 보여요.</p>}
+          {wallet && summary.data && (
+            <>
+              <div className="figs">
+                <div className="fig">
+                  <span className="fig-k">결제 토큰</span>
+                  <b className="fig-v" data-testid="token-balance">
+                    {won(summary.data.token_balance)}
+                  </b>
+                  <span className="fig-s">devnet 테스트 토큰 (1토큰 = 1원)</span>
+                </div>
+                <div className="fig">
+                  <span className="fig-k">쌓인 포인트</span>
+                  <b className="fig-v is-t" data-testid="points-balance">
+                    {num(summary.data.points.balance)}P
+                  </b>
+                  <span className="fig-s">온체인 기록 {summary.data.points.earn_count}회</span>
+                </div>
+              </div>
+              {summary.data.visits.length > 0 && (
+                <ul className="rows" style={{ marginTop: 18 }}>
+                  {summary.data.visits.map((v) => (
+                    <li key={v.merchant_id}>
+                      <span className="r-main">
+                        <b>{v.name}</b>
+                      </span>
+                      <span className="r-side fine">방문 {v.paid_count}회</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <p className="fine" style={{ marginTop: 12 }}>
+                수수료용 devnet SOL {summary.data.sol_balance.toFixed(4)}
+              </p>
+            </>
+          )}
+        </section>
+
+        <DemoTools demoKey={demoKey} setDemoKey={setDemoKey} demoChoices={demoChoices}>
+          <div className="order-open">
+            <input
+              type="text"
+              placeholder="QR 대신 주문 번호 (전체)"
+              aria-label="주문 번호"
+              value={orderInput}
+              onChange={(e) => setOrderInput(e.target.value.trim())}
+            />
+            <Link className="btn small ghost" aria-disabled={!orderOk} href={orderOk ? `/tourist/pay/${orderInput}` : "#"}>
+              결제 화면 열기
+            </Link>
+          </div>
+        </DemoTools>
+      </main>
+    </>
   );
 }
