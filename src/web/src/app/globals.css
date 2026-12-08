@@ -1,18 +1,90 @@
+/* Pretendard (SIL Open Font License 1.1, 라이선스: /fonts/Pretendard-LICENSE.txt) — 가변 글꼴 하나로 400~800 */
+@font-face {
+  font-family: "Pretendard Variable";
+  src: url("/fonts/PretendardVariable.woff2") format("woff2-variations"), url("/fonts/PretendardVariable.woff2") format("woff2");
+  font-weight: 45 920;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* 디자인 토큰 — proc/spec/design/brand.md §4~§7. 대비는 WCAG 2.1 AA로 확인한 값 */
 :root {
-  --bg: #f4f6f9;
-  --card: #ffffff;
-  --ink: #15202b;
-  --muted: #5b6876;
-  --line: #e2e7ee;
-  --brand: #0b5cad;
-  --brand-soft: #e6f0fb;
-  --ok: #138a52;
-  --ok-soft: #e4f6ec;
-  --warn: #b45309;
-  --warn-soft: #fff4e0;
-  --bad: #c0352b;
-  --bad-soft: #fdeceb;
-  --radius: 14px;
+  /* 브랜드 (로고의 세 띠 = 광고비 배분 40 : 20 : 40) */
+  --night-0: #040B18;       /* 가장 어두운 밤바다 — 소개 홈페이지 첫 화면·부산 구간 */
+  --night: #08162B;         /* 밤바다 — 배분 구간 */
+  --night-2: #0E2440;       /* 밤바다 남색 — 앱 아이콘 바탕·강조 타일·큰 금액 */
+  --blue: #1559B8;          /* 바다 — 주 버튼·링크·플랫폼 몫. 흰 글자 6.66:1 */
+  --blue-strong: #0F4794;   /* 눌림 */
+  --blue-soft: #E8F0FC;     /* 정보 배경 (blue 글자 5.80:1) */
+  --blue-hi: #6AA6FF;       /* 어두운 면 위 링크·초점 */
+  --coral: #F0694A;         /* 노을 — 제작자 몫 그래픽. 글자로 쓰지 않는다 */
+  --coral-ink: #B9431F;     /* 노을 글자 5.40:1 */
+  --coral-hi: #FF8F70;
+  --teal: #16A394;          /* 물빛 — 관광객 포인트 그래픽. 글자로 쓰지 않는다 */
+  --teal-ink: #0B7366;      /* 물빛 글자 5.74:1 */
+  --teal-hi: #45D9C5;
+
+  /* 글자·면 */
+  --ink: #0A1424;           /* 본문 */
+  --ink-2: #465265;         /* 보조 본문 (mist 위 7.25:1) */
+  --muted: #667180;         /* 설명·출처 (흰 4.95:1, mist 4.54:1) */
+  --paper: #FFFFFF;
+  --mist: #F4F5F7;          /* 밝은 구간·면 */
+  --line: #E4E8EE;
+  --line-2: #EEF1F5;
+
+  /* 상태 */
+  --ok: #0E7A4A;            /* 성공·가게 수령 (흰 5.38:1, soft 위 4.82:1) */
+  --ok-soft: #E7F6EE;
+  --bad: #C7362B;           /* 거절 (흰 5.26:1, soft 위 4.60:1) */
+  --bad-soft: #FDECEA;
+  --warn: #8F5200;          /* 경고 글자 (soft 위 5.69:1) */
+  --warn-fill: #F5A524;     /* 경고 면 — 위 글자는 --night-2 (7.65:1) */
+  --warn-soft: #FFF4DB;
+  --info: var(--blue);
+  --info-soft: var(--blue-soft);
+
+  /* 배분 역할색 (영수증·홈페이지 막대 공통) */
+  --split-creator: var(--coral);
+  --split-points: var(--teal);
+  --split-platform: var(--blue);
+
+  /* 글꼴·크기 단계 */
+  --font: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --fs-xs: 12.5px;
+  --fs-sm: 13.5px;
+  --fs-md: 15px;
+  --fs-lg: 17px;
+  --fs-xl: 21px;
+  --fs-2xl: 27px;
+  --fs-3xl: 38px;
+  --fs-4xl: 44px;
+  --fs-display: clamp(36px, 5.6vw, 76px);
+  --fs-hero: clamp(46px, 8.4vw, 118px);
+
+  /* 간격 (4px 단위)·모서리·그림자 */
+  --sp-1: 4px; --sp-2: 8px; --sp-3: 12px; --sp-4: 16px; --sp-5: 20px; --sp-6: 24px; --sp-8: 32px; --sp-10: 40px; --sp-12: 48px; --sp-16: 64px;
+  --r-sm: 10px;
+  --r-md: 14px;
+  --r-lg: 20px;
+  --r-xl: 30px;
+  --r-pill: 999px;
+  --shadow-card: 0 18px 40px -28px rgba(10, 20, 36, 0.4);
+  --shadow-phone: 0 50px 90px -40px rgba(10, 20, 36, 0.55);
+
+  /* 움직임 */
+  --ease: cubic-bezier(0.22, 0.61, 0.36, 1);
+  --dur-fast: 0.15s;
+  --dur: 0.35s;
+  --dur-slow: 0.55s;
+
+  /* 옛 이름 (3단계에서 시연 화면을 옮기기 전까지 유지) */
+  --bg: var(--mist);
+  --card: var(--paper);
+  --brand: var(--blue);
+  --brand-soft: var(--blue-soft);
+  --radius: var(--r-md);
 }
 
 * { box-sizing: border-box; }
@@ -20,7 +92,7 @@ html, body { margin: 0; padding: 0; }
 body {
   background: var(--bg);
   color: var(--ink);
-  font-family: "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", system-ui, -apple-system, sans-serif;
+  font-family: var(--font);
   font-size: 15px;
   line-height: 1.5;
   word-break: keep-all;

@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-label="참 테스트 토큰">
+  <!-- 결제 테스트 토큰 아이콘 (제안). 모래색 동전 + 노을 테두리 + 손글씨 「참」.
+       지갑이 원으로 잘라 보여 주므로 처음부터 원형. 앱 아이콘(물결 원)과 섞이지 않게 글자 하나로 만들었다.
+       ₩ 기호는 실제 원화로 오해될 수 있어 쓰지 않는다 (검토 필요) -->
+  <circle cx="128" cy="128" r="128" fill="#FBF6EE"/>
+  <circle cx="128" cy="128" r="115" fill="none" stroke="#F0694A" stroke-width="12"/>
+  <g transform="translate(63.6 64.25) scale(1.25)" fill="none" stroke="#0E2440" stroke-width="12" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M24 5H38M8 19H54M31 19L9 50M31 19L53 50"/>
+    <path d="M80 2V58M80 30H95"/>
+    <path d="M18 70H82V97H18Z"/>
+  </g>
+</svg>

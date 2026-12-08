@@ -60,6 +60,8 @@
 | [architecture/claude_design/](architecture/claude_design/README.md) | Claude Design 보드 원본 (ADR-012 이전 숫자, 참고용) |
 | [architecture/tech_stack.md](architecture/tech_stack.md) | 확정 기술 스택 및 개발·배포 환경 |
 | [api/](api/README.md) | **API 설계** — 주문 생성·조회와 스플릿 영수증(`SplitReceiptCard`) 구조, Solana Pay transaction request(GET/POST)와 서버의 코스 정보 서명(공동 서명), 웹 결제 QR 폴백 계약, 조회·데모 API, SQLite DDL |
+| [design/brand.md](design/brand.md) | **브랜드 기준** — 로고 뜻(세 띠 = 광고비 40 : 20 : 40), 로고 파일과 쓰는 법, 색표와 WCAG 대비, 글꼴(Pretendard OFL)·숫자 표기, 모양·움직임 원칙, 디자인 토큰, 결제 테스트 토큰 이름·기호 제안 |
+| [design/screens.md](design/screens.md) | **화면 디자인** — 소개 홈페이지 구간 ①~⑦과 시연 화면(관광객·결제·영수증·가게·제작자)의 레이아웃, 바뀐 점, 스크린샷 경로 |
 | [nfr/security_compliance.md](nfr/security_compliance.md) | 보안, 개인정보, 국내 규제 위험 |
 | [work-rules/ai_rules.md](work-rules/ai_rules.md) | 이 명세로 개발할 AI의 행동 규칙 |
 | [work-rules/roadmap.md](work-rules/roadmap.md) | 단계별 로드맵과 검증 체크리스트 |
