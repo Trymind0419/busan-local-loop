@@ -3,10 +3,11 @@
 // 실행: cd src/web && bun run test
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { canPayAgain, initialPayScreen, isMinePaid, payScreenReducer, type PayEvent, type PayScreen } from "@/lib/client/payScreen";
+import { canPayAgain, initialPayScreen, isMinePaid, payScreenReducer, probeFailureView, type PayEvent, type PayScreen } from "@/lib/client/payScreen";
 import { keepConfirmed } from "@/lib/client/payOutcome";
+import type { TxFailure } from "@/lib/client/chain";
 import { payBlockCopy, txFailureCopy } from "@/lib/payBlock";
-import { UNREACHABLE_MESSAGE } from "@/lib/client/util";
+import { HttpError, SERVER_UNREACHABLE, UNREACHABLE_MESSAGE } from "@/lib/client/util";
 import type { OrderResponse } from "@/lib/types";
 
 const ME = "TouristWallet111";
@@ -129,13 +130,73 @@ test("③′ 영수증이 전송 응답보다 먼저 와도(응답이 늦게 끊
   assert.equal(s.block, null);
 });
 
-test("확인된 주문에는 결제 시도 팝업이 새로 열리지 않는다 (시뮬레이션 연결 실패 포함). 닫기는 언제나 된다", () => {
+test("확인 전에 시작한 거절 확인이 확인 뒤에 연결 실패로 끝나면 무시한다 (상태·팝업 그대로). 닫기는 언제나 된다", () => {
   const paid = run([{ type: "loaded", order: paidBy(SIG_A) }]).s;
   assert.equal(payScreenReducer(paid, { type: "block", block: unreachableBlock }).block, null);
+  assert.equal(payScreenReducer(paid, { type: "block", block: unreachableBlock, startedAfterPaid: false }).block, null);
   const pending = run([{ type: "loaded", order: order("pending") }]).s;
   const opened = payScreenReducer(pending, { type: "block", block: unreachableBlock });
   assert.equal(opened.block?.code, "SERVER_UNREACHABLE", "확인 전 시뮬레이션 연결 실패는 공통 연결 팝업");
   assert.equal(payScreenReducer(opened, { type: "block", block: null }).block, null);
+});
+
+// 4c 2차 재검수 🔴: 확인 뒤에 새로 시작한 "결제 시도 (거절 확인용)"이 HTML 502를 받으면 연결 팝업을 연다 (ADR-018 #3).
+const probe502 = new HttpError(502, SERVER_UNREACHABLE, UNREACHABLE_MESSAGE);
+const probeRpc502: TxFailure = { kind: "unreachable", text: UNREACHABLE_MESSAGE, code: null, logLine: null };
+
+for (const [label, receiptOrder, mine] of [
+  ["paid-other", paidBy("5someoneElse", "OtherWallet22222"), false],
+  ["paid-mine", paidBy(SIG_A), true],
+] as const) {
+  test(`확인 뒤에 시작한 거절 확인의 연결 실패 (${label}): 팝업이 열리고, 영수증·완료 상태는 그대로, 다음 불러오기 뒤에도 남는다`, () => {
+    const from = run([{ type: "loaded", order: order("pending") }, { type: "start" }, { type: "signed", sig: SIG_A, wallet: ME }, { type: "loaded", order: receiptOrder }]).s;
+    assert.equal(from.phase.name, "paid");
+    assert.equal(isMinePaid(from), mine);
+    for (const failure of [probe502, probeRpc502]) {
+      const v = probeFailureView(failure);
+      assert.equal(v.text, UNREACHABLE_MESSAGE, "결과 칸에는 연결 문구 (HTML 원문이 아니다)");
+      assert.equal(v.code ?? null, null);
+      const { s, phases } = run(
+        [
+          { type: "block", block: v.block, startedAfterPaid: true },
+          { type: "loaded", order: receiptOrder }, // 다음 불러오기
+          { type: "loaded", order: order("pending") }, // 늦은 pending 응답도 영수증을 지우지 않는다
+        ],
+        from,
+      );
+      assert.deepEqual(phases, ["paid", "paid", "paid"]);
+      assert.equal(s.block?.code, "SERVER_UNREACHABLE", "확인 뒤에 새로 시작한 거절 확인의 연결 실패는 공통 연결 팝업");
+      assert.equal(s.blockAfterPaid, true);
+      assert.equal(isMinePaid(s), mine, "paid-mine·paid-other 판단은 그대로");
+      assert.equal(s.data?.receipt?.tx_signature, receiptOrder.receipt?.tx_signature, "영수증 그대로");
+      const closed = payScreenReducer(s, { type: "block", block: null });
+      assert.equal(closed.block, null, "닫으면 영수증 화면이 남는다");
+      assert.equal(closed.blockAfterPaid, false);
+      assert.equal(closed.phase.name, "paid");
+      assert.equal(isMinePaid(closed), mine);
+    }
+  });
+}
+
+test("확인 뒤에 시작한 거절 확인이 프로그램 거절이면 결과 칸에 지금처럼 보이고 팝업은 열지 않는다", () => {
+  const v = probeFailureView({ kind: "already_paid", text: "이미 결제된 주문입니다", code: null, logLine: "already in use" } satisfies TxFailure);
+  assert.deepEqual(v, { text: "프로그램이 거절함: 이미 결제된 주문입니다", code: null, block: null });
+  const budget = probeFailureView({ kind: "budget", text: "광고 예산 부족 — 보상 없음", code: 6002, logLine: null } satisfies TxFailure);
+  assert.equal(budget.text, "프로그램이 거절함: 광고 예산 부족 — 보상 없음");
+  assert.equal(budget.code, 6002);
+  assert.equal(budget.block, null);
+  const other = probeFailureView(new HttpError(409, "ORDER_ALREADY_PAID", "이미 결제된 주문입니다"));
+  assert.deepEqual(other, { text: "이미 결제된 주문입니다", block: null }, "연결 실패가 아닌 서버 오류는 문구만");
+});
+
+test("확인 전에 결제 시도가 연 팝업은 지금처럼 이 화면의 영수증이 오면 닫히고, 다음 결제 시도는 확인 뒤 표시를 지운다", () => {
+  const pending = run([{ type: "loaded", order: order("pending") }, { type: "signed", sig: SIG_A, wallet: ME }]).s;
+  const opened = payScreenReducer(pending, { type: "block", block: unreachableBlock, startedAfterPaid: false });
+  assert.equal(opened.blockAfterPaid, false);
+  assert.equal(payScreenReducer(opened, { type: "loaded", order: paidBy(SIG_A) }).block, null, "확인 전에 열린 팝업은 자동으로 닫힌다");
+  // 확인 전 주문에 startedAfterPaid가 잘못 넘어와도 자동 닫기 대상으로 둔다 (확인 전이면 결제 시도와 같다)
+  const stray = payScreenReducer(pending, { type: "block", block: unreachableBlock, startedAfterPaid: true });
+  assert.equal(stray.blockAfterPaid, false);
 });
 
 test("다른 결제로 끝난 주문: 확인 전에 받은 거절 팝업은 남고(기존 영수증 설명), 확인 뒤 늦은 거절은 이유만 남긴다", () => {

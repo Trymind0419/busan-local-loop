@@ -1,11 +1,14 @@
 // 관광객 웹 결제 화면(/tourist/pay/[orderId])의 상태 전환 (PayView.tsx의 useReducer).
 // 조회 결과·결제 시도 결과가 어떤 순서로 도착해도 같은 결론이 나도록 한 곳에서 정한다 (ADR-018 #2):
 // - 주문이 결제 확인되면(영수증) 화면은 결제 완료 쪽으로 가고 되돌아가지 않는다.
-// - 확인된 뒤 늦게 도착한 결제 시도 실패(전송 거절·연결 오류·시뮬레이션)는 상태·팝업을 바꾸지 않는다 (이유만 기록).
-// - 확인된 영수증이 이 화면이 서명한 거래의 것이면 열려 있던 결제 시도 팝업을 닫는다.
-import type { BlockCopy } from "@/lib/payBlock";
+// - 확인 **전에 시작한** 작업(전송·시뮬레이션·데모 서명)이 확인 뒤에 실패하면 상태·팝업을 바꾸지 않는다 (이유만 기록).
+// - 확인 **뒤에 새로 시작한** 거절 확인의 연결 실패는 팝업을 연다 (ADR-018 #3). 영수증 화면은 그대로이고 자동으로 닫지 않는다.
+// - 확인된 영수증이 이 화면이 서명한 거래의 것이면 결제 시도에서 열린 팝업을 닫는다.
+import { payBlockCopy, txFailureCopy, type BlockCopy } from "@/lib/payBlock";
 import type { OrderResponse } from "@/lib/types";
+import { isTxFailure } from "./chain";
 import { addSent, isConfirmed, isMyReceipt, keepConfirmed, markRejected, type SentTx } from "./payOutcome";
+import { HttpError, SERVER_UNREACHABLE } from "./util";
 
 export type Phase =
   | { name: "loading" }
@@ -23,6 +26,8 @@ export interface PayScreen {
   notice: string | null;
   /** 결제 막힘 팝업 (ADR-016) */
   block: BlockCopy | null;
+  /** 지금 팝업이 결제 확인 뒤에 새로 시작한 거절 확인에서 열렸는지. 이런 팝업은 영수증이 와도 자동으로 닫지 않는다 */
+  blockAfterPaid: boolean;
   /** 이 화면에서 마지막으로 누른 결제가 막힌 이유. 기존 영수증과 구분해 보일 때 쓴다 */
   lastReject: string | null;
   /** 이 화면이 서명한 거래 (payOutcome.ts) */
@@ -38,15 +43,26 @@ export type PayEvent =
   | { type: "phase"; phase: Phase; notice?: string | null }
   /** 결제 시도 실패: 화면 상태 + 팝업 + 막힌 이유 */
   | { type: "fail"; phase: Phase; block?: BlockCopy | null; lastReject?: string | null }
-  /** 팝업 열기(결제 시도와 무관한 경우 포함)·닫기(null) */
-  | { type: "block"; block: BlockCopy | null }
+  /**
+   * 팝업 열기·닫기(null). 거절 확인(시뮬레이션)의 연결 실패가 연다. startedAfterPaid는 그 거절 확인을 시작할 때
+   * 결제가 이미 확인돼 있었는지 (확인 전에 시작한 것의 늦은 실패는 무시하고, 확인 뒤 새로 시작한 것은 연다).
+   */
+  | { type: "block"; block: BlockCopy | null; startedAfterPaid?: boolean }
   | { type: "notice"; notice: string | null }
   /** 거래에 서명함 (보내기 전) */
   | { type: "signed"; sig: string; wallet: string }
   /** 전송이 확실히 거절됨 (preflight·프로그램) */
   | { type: "sendRejected"; sig: string };
 
-export const initialPayScreen: PayScreen = { data: null, phase: { name: "loading" }, notice: null, block: null, lastReject: null, sent: [] };
+export const initialPayScreen: PayScreen = {
+  data: null,
+  phase: { name: "loading" },
+  notice: null,
+  block: null,
+  blockAfterPaid: false,
+  lastReject: null,
+  sent: [],
+};
 
 const EXPIRED: Phase = { name: "rejected", text: "주문이 만료되었습니다. 가게에서 새 주문을 만들어 주세요", retry: false };
 const NO_REWARD: Phase = { name: "no_reward_offer", reason: "광고 예산 부족 — 보상 없음" };
@@ -87,7 +103,7 @@ function step(s: PayScreen, e: PayEvent): PayScreen {
       return onLoaded(s, e.order);
     case "start":
       if (done) return s;
-      return { ...s, notice: null, block: null, lastReject: null, phase: { name: "signing", note: e.note } };
+      return { ...s, notice: null, block: null, blockAfterPaid: false, lastReject: null, phase: { name: "signing", note: e.note } };
     case "phase":
       if (done) return s;
       return { ...s, phase: e.phase, notice: e.notice === undefined ? s.notice : e.notice };
@@ -97,12 +113,15 @@ function step(s: PayScreen, e: PayEvent): PayScreen {
       return {
         ...s,
         phase: e.phase,
-        block: e.block === undefined ? s.block : e.block,
+        ...(e.block === undefined ? {} : { block: e.block, blockAfterPaid: false }), // 결제 시도에서 연 팝업
         lastReject: e.lastReject === undefined ? s.lastReject : e.lastReject,
       };
     case "block":
-      if (e.block && done) return s;
-      return { ...s, block: e.block };
+      if (!e.block) return { ...s, block: null, blockAfterPaid: false };
+      // 확인 전에 시작한 거절 확인이 확인 뒤에 실패한 것: 늦은 실패라 무시한다
+      if (done && !e.startedAfterPaid) return s;
+      // 확인 뒤에 새로 시작한 거절 확인: 연결 팝업을 연다. 영수증·완료 상태는 그대로다
+      return { ...s, block: e.block, blockAfterPaid: done && Boolean(e.startedAfterPaid) };
     case "notice":
       return { ...s, notice: e.notice };
     case "signed":
@@ -112,11 +131,25 @@ function step(s: PayScreen, e: PayEvent): PayScreen {
   }
 }
 
-/** 상태 전환. 전환 뒤 확인된 영수증이 이 화면의 거래면 열린 결제 시도 팝업을 닫는다. */
+/**
+ * 상태 전환. 전환 뒤 확인된 영수증이 이 화면의 거래면 결제 시도에서 열린 팝업(확인 전에 열린 것)을 닫는다.
+ * 확인 뒤에 새로 시작한 거절 확인의 팝업은 사람이 닫을 때까지 둔다.
+ */
 export function payScreenReducer(s: PayScreen, e: PayEvent): PayScreen {
   const n = step(s, e);
-  if (n.block && isConfirmed(n.data) && isMyReceipt(n.data?.receipt ?? null, n.sent)) return { ...n, block: null };
+  if (n.block && !n.blockAfterPaid && isConfirmed(n.data) && isMyReceipt(n.data?.receipt ?? null, n.sent)) return { ...n, block: null };
   return n;
+}
+
+/**
+ * 거절 확인(시뮬레이션)이 실패했을 때 결과 칸 문구와 팝업. 연결 실패(RPC 중계·서버에 닿지 못함)는 연결 문구 + 공통 연결 팝업,
+ * 프로그램 거절은 "프로그램이 거절함: …"과 오류 번호(팝업 없음), 그 밖은 오류 문구 그대로 (ADR-018 #3).
+ */
+export function probeFailureView(e: unknown): { text: string; code?: number | null; block: BlockCopy | null } {
+  if (isTxFailure(e) && e.kind === "unreachable") return { text: e.text, block: txFailureCopy(e) };
+  if (e instanceof HttpError && e.code === SERVER_UNREACHABLE) return { text: e.message, block: payBlockCopy(e.code, e.details, "tourist", e.message) };
+  if (isTxFailure(e)) return { text: `프로그램이 거절함: ${e.text}`, code: e.code, block: null };
+  return { text: (e as Error).message, block: null };
 }
 
 /**

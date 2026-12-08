@@ -16,7 +16,8 @@ import type { Course, OrderResponse } from "@/lib/types";
 import { api, b64ToBytes, HttpError, num, SERVER_UNREACHABLE, short, won } from "@/lib/client/util";
 import { useNow } from "@/lib/client/hooks";
 import { checkSignature, describeFailure, isTxFailure, sendSigned, simulateUnsigned, txSignature, type TxFailure } from "@/lib/client/chain";
-import { canPayAgain, initialPayScreen, isMinePaid, payScreenReducer, type PayEvent } from "@/lib/client/payScreen";
+import { canPayAgain, initialPayScreen, isMinePaid, payScreenReducer, probeFailureView, type PayEvent } from "@/lib/client/payScreen";
+import { isConfirmed } from "@/lib/client/payOutcome";
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -226,6 +227,8 @@ export function PayView({ orderId }: { orderId: string }) {
   async function probe() {
     if (!signer || probeState?.busy) return;
     setProbeState({ busy: true });
+    // 시작할 때 결제가 이미 확인됐는지 적어 둔다: 확인 뒤에 새로 시작한 거절 확인의 연결 실패는 팝업을 연다 (ADR-018 #3)
+    const startedAfterPaid = isConfirmed(screenRef.current.data);
     try {
       const r = await api<{ transaction: string; order_record: string; message: string }>(`/api/pay/${orderId}`, {
         method: "POST",
@@ -249,15 +252,10 @@ export function PayView({ orderId }: { orderId: string }) {
       setProbeState({ busy: false, text: `프로그램이 거절함: ${sim.text}`, code: sim.code });
     } catch (e) {
       // 연결 실패는 프로그램 거절이 아니다: 결과 칸에 연결 문구, 전송·데모 서명과 같은 연결 팝업 (ADR-018 #3).
-      // 결제가 이미 확인된 주문이면 payScreen이 팝업을 열지 않는다.
-      if (isTxFailure(e) && e.kind === "unreachable") {
-        setProbeState({ busy: false, text: e.text });
-        dispatch({ type: "block", block: txFailureCopy(e) });
-      } else if (e instanceof HttpError && e.code === SERVER_UNREACHABLE) {
-        setProbeState({ busy: false, text: e.message });
-        dispatch({ type: "block", block: payBlockCopy(e.code, e.details, "tourist", e.message) });
-      } else if (isTxFailure(e)) setProbeState({ busy: false, text: `프로그램이 거절함: ${e.text}`, code: e.code });
-      else setProbeState({ busy: false, text: (e as Error).message });
+      // 확인 전에 시작한 거절 확인이 확인 뒤에 실패하면 payScreen이 팝업을 무시하고, 확인 뒤에 시작한 것이면 영수증은 그대로 두고 연다.
+      const v = probeFailureView(e);
+      setProbeState({ busy: false, text: v.text, code: v.code });
+      if (v.block) dispatch({ type: "block", block: v.block, startedAfterPaid });
     }
   }
 
