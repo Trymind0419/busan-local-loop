@@ -1,3 +1,5 @@
+> **대체됨 (2026-12-08)** → [3c_claude_design.md](3c_claude_design.md) (웹에 직접 구현) · [3e_antigravity_images.md](3e_antigravity_images.md) (생성형 이미지·스토리보드)
+
 3c단계: 로고·브랜드와 화면 레이아웃 시안 (Claude)
 
 ## 목표
