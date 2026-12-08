@@ -12,8 +12,8 @@
 
 ## 만들 것 (이 순서로)
 1. **브랜드** (먼저 끝내고 status로 중간 보고)
-   - 로고·파비콘·앱 아이콘·토큰 아이콘 SVG → `src/web/public/brand/` (커밋됨). Solana Pay `GET /api/pay` 응답의 `icon`(`src/web/src/lib/server/pay.ts:42`, 지금 `/icon.png`)을 새 앱 아이콘 PNG로 바꾼다 (Phantom 승인 화면에 뜬다, 정사각·작은 크기에서도 식별)
-   - 디자인 토큰(색·글꼴·간격·모서리·그림자, WCAG AA) → `src/web/src/app/globals.css`의 `:root` 변수. 글꼴은 무료 라이선스만 (예: Pretendard OFL), 저장소 안에 넣거나 시스템 글꼴 대체
+   - 로고·파비콘·앱 아이콘·토큰 아이콘 SVG → `src/web/public/brand/` (커밋됨). Solana Pay 아이콘은 `src/web/public/icon.png` **파일만** 새 앱 아이콘 PNG로 갈아 끼운다 (같은 이름, 서버 코드 `pay.ts`는 그대로 · Phantom 승인 화면에 뜬다 · 정사각, 작은 크기에서도 식별)
+   - 디자인 토큰(색·글꼴·간격·모서리·그림자, WCAG AA) → `src/web/src/app/globals.css`의 `:root` 변수. 글꼴은 무료 라이선스만 (예: Pretendard OFL), `src/web/public/fonts/`에 넣거나 시스템 글꼴 대체 (패키지 추가 금지)
    - `proc/spec/design/brand.md`: 로고 의미, 색표(hex), 글꼴·라이선스, 문구 원칙, 토큰 이름·기호 제안("Unknown" 해결용 — 체인 작업은 하지 않는다)
 2. **화면 구현** (영상 순서대로, 휴대폰 390폭·PC 1440폭 둘 다 확인)
    - ① 관광객 휴대폰: 코스 선택·추천 가게 ② 관광객 웹 결제 화면 ③ 결제 완료·스플릿 정산 영수증 ④ 가게 PC: 주문 QR·광고비 금고·성과 리포트 ⑤ 제작자 예정 수익 ⑥ 공통 헤더·네비
@@ -28,7 +28,7 @@
 - 확인은 로컬에서: `bash src/web/scripts/run.sh dev` (작업대 `APP_PORT`). devnet 거래는 화면 확인에 필요한 최소만, `demo:reset` 금지 (촬영 직전에 지휘자가 한다). `.env` 키 출력·커밋 금지
 - `cd src/web && bun run typecheck && bun run test && bun run build` 통과
 - 권한 창을 줄이려면 `$(...)`·heredoc·`cd <경로> && git`을 쓰지 않는다
-- 담당 경로 다시 등록: `bash scripts/board.sh release` 뒤 `AGENT_NAME=claude bash scripts/board.sh claim "브랜드·웹 디자인" src/web proc/spec/design proc/spec/README.md` (`src/web/public/art/`는 Antigravity 담당 — 손대지 않는다)
+- 담당 경로 다시 등록: `bash scripts/board.sh release` 뒤 `AGENT_NAME=claude bash scripts/board.sh claim "브랜드·웹 디자인" src/web/src src/web/public/brand src/web/public/fonts src/web/public/icon.png proc/spec/design proc/spec/README.md` (`src/web` 전체를 등록하면 Antigravity의 `src/web/public/art`와 겹쳐 막힌다. `public/art/`는 손대지 않는다)
 
 ## 끝낼 때
 1. 커밋 → `/session-handoff`로 `proc/state/handoffs/2026-12-08_claude_design-web.md` (바뀐 화면, 스크린샷 경로, 못 한 것)
