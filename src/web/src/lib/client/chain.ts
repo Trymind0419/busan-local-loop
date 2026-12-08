@@ -1,6 +1,18 @@
 // 브라우저의 체인 접근 — 서버의 RPC 중계(/api/rpc)만 쓴다 (devnet RPC 키는 서버에만 있다).
 import { Connection, SendTransactionError, Transaction, VersionedTransaction, type TransactionSignature } from "@solana/web3.js";
-import { b64ToBytes } from "./util";
+import { b64ToBytes, UNREACHABLE_MESSAGE } from "./util";
+
+/**
+ * RPC 중계(/api/rpc)에 닿지 못한 오류인지. web3.js는 HTTP 오류를 "502 Bad Gateway: <본문>"으로, 네트워크 끊김을
+ * "Failed to fetch"(브라우저마다 다름)로 던진다. 이때 본문(Cloudflare 오류 HTML 등)을 화면에 보이지 않는다.
+ */
+export function isUnreachableMessage(message: string): boolean {
+  return (
+    /^\s*(502|503|504|52\d|530)\b/.test(message) ||
+    /<!doctype html|<html[\s>]/i.test(message) ||
+    /Failed to fetch|NetworkError when attempting|fetch failed|Load failed|Network request failed/i.test(message)
+  );
+}
 
 let conn: Connection | null = null;
 
@@ -60,6 +72,7 @@ export function describeFailure(logs: string[], message: string, orderRecord?: s
   if (code === 1 && /insufficient funds/i.test(all)) return f("no_token", "결제 토큰이 부족합니다");
   if (code === 6000) return f("other", "금액이 0입니다");
   if (code === 6007) return f("other", "금고 잔액보다 큰 인출입니다");
+  if (code === null && logs.length === 0 && isUnreachableMessage(message)) return { kind: "other", text: UNREACHABLE_MESSAGE, code: null, logLine: null };
   return f("other", logLine ? `거래 실패: ${logLine}` : `거래 실패: ${message.slice(0, 160)}`);
 }
 

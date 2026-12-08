@@ -698,7 +698,11 @@ function ReportPanel({ dash, error }: { dash: Dashboard | null; error: string | 
           </a>
         )}
       </div>
-      {error && <div className="banner bad">{error}</div>}
+      {error && (
+        <div className="banner bad" style={{ marginBottom: 16 }}>
+          {error}
+        </div>
+      )}
       {dash?.summary ? (
         <p className="report-sum" data-testid="report-summary">
           {dash.summary}
