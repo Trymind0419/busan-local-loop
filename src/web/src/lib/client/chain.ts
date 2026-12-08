@@ -4,14 +4,47 @@ import { b64ToBytes, UNREACHABLE_MESSAGE } from "./util";
 
 /**
  * RPC 중계(/api/rpc)에 닿지 못한 오류인지. web3.js는 HTTP 오류를 "502 Bad Gateway: <본문>"으로, 네트워크 끊김을
- * "Failed to fetch"(브라우저마다 다름)로 던진다. 이때 본문(Cloudflare 오류 HTML 등)을 화면에 보이지 않는다.
+ * "Failed to fetch"(브라우저마다 다름)로 던진다. 이때 본문(Cloudflare 오류 HTML, 중계 오류 JSON)을 화면에 보이지 않는다.
+ * 중계는 upstream 실패를 502로, 요청 과다를 429로 돌려준다 (app/api/rpc). 둘 다 체인의 거절이 아니다.
  */
 export function isUnreachableMessage(message: string): boolean {
   return (
-    /^\s*(502|503|504|52\d|530)\b/.test(message) ||
+    /^\s*(429|5\d\d)\b/.test(message) ||
     /<!doctype html|<html[\s>]/i.test(message) ||
     /Failed to fetch|NetworkError when attempting|fetch failed|Load failed|Network request failed/i.test(message)
   );
+}
+
+const B58 = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
+
+/** base58 (솔라나 서명·주소 표기). */
+export function base58(bytes: Uint8Array): string {
+  const digits: number[] = [];
+  for (const byte of bytes) {
+    let carry = byte;
+    for (let i = 0; i < digits.length; i++) {
+      carry += digits[i] << 8;
+      digits[i] = carry % 58;
+      carry = (carry / 58) | 0;
+    }
+    while (carry > 0) {
+      digits.push(carry % 58);
+      carry = (carry / 58) | 0;
+    }
+  }
+  let out = "";
+  for (const byte of bytes) {
+    if (byte !== 0) break;
+    out += "1";
+  }
+  for (let i = digits.length - 1; i >= 0; i--) out += B58[digits[i]];
+  return out;
+}
+
+/** 서명된 거래의 서명(거래 ID). 보내기 전에 알 수 있어서, 전송 응답이 끊겨도 나중에 영수증과 대조할 수 있다. */
+export function txSignature(tx: Transaction): string | null {
+  const s = tx.signature;
+  return s && s.some((b) => b !== 0) ? base58(s) : null;
 }
 
 let conn: Connection | null = null;
@@ -36,6 +69,7 @@ export interface TxFailure {
     | "unauthorized" // 6006
     | "wallet_changed"
     | "user_rejected"
+    | "unreachable" // 서버·RPC 중계에 닿지 못함 (체인의 거절이 아니다)
     | "other";
   text: string;
   code: number | null;
@@ -60,6 +94,8 @@ export function describeFailure(logs: string[], message: string, orderRecord?: s
   }
   const logLine = logs.find((l) => /Error|failed|already in use|insufficient/i.test(l)) ?? (message.split("\n")[0] || null);
   const f = (kind: TxFailure["kind"], text: string): TxFailure => ({ kind, text, code, logLine });
+  // 프로그램 오류 번호도 로그도 없이 연결 오류 모양이면 체인 거절이 아니라 연결 실패다. 원문(HTML·중계 본문)은 버린다.
+  if (code === null && logs.length === 0 && isUnreachableMessage(message)) return { kind: "unreachable", text: UNREACHABLE_MESSAGE, code: null, logLine: null };
   if (/User rejected|rejected the request|declined/i.test(all)) return f("user_rejected", "지갑에서 승인을 취소했습니다");
   if (code === 6002) return f("budget", "광고 예산 부족 — 보상 없음");
   if (code === 6001) return f("expired", "주문이 만료되었습니다");
@@ -72,7 +108,6 @@ export function describeFailure(logs: string[], message: string, orderRecord?: s
   if (code === 1 && /insufficient funds/i.test(all)) return f("no_token", "결제 토큰이 부족합니다");
   if (code === 6000) return f("other", "금액이 0입니다");
   if (code === 6007) return f("other", "금고 잔액보다 큰 인출입니다");
-  if (code === null && logs.length === 0 && isUnreachableMessage(message)) return { kind: "other", text: UNREACHABLE_MESSAGE, code: null, logLine: null };
   return f("other", logLine ? `거래 실패: ${logLine}` : `거래 실패: ${message.slice(0, 160)}`);
 }
 
@@ -88,11 +123,17 @@ export function failureFromError(e: unknown, orderRecord?: string): TxFailure {
  */
 export async function simulateUnsigned(base64Tx: string, orderRecord?: string): Promise<"ok" | TxFailure> {
   const vtx = VersionedTransaction.deserialize(b64ToBytes(base64Tx));
-  const res = await browserConnection().simulateTransaction(vtx, {
-    sigVerify: false,
-    replaceRecentBlockhash: false,
-    commitment: "confirmed",
-  });
+  let res: Awaited<ReturnType<Connection["simulateTransaction"]>>;
+  try {
+    res = await browserConnection().simulateTransaction(vtx, {
+      sigVerify: false,
+      replaceRecentBlockhash: false,
+      commitment: "confirmed",
+    });
+  } catch (e) {
+    // 중계 502·끊김은 sendSigned와 같은 규칙으로 바꾼다 (kind "unreachable"). 원문을 그대로 던지지 않는다.
+    throw failureFromError(e, orderRecord);
+  }
   if (res.value.err) return describeFailure(res.value.logs ?? [], JSON.stringify(res.value.err), orderRecord);
   return "ok";
 }

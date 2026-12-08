@@ -173,7 +173,7 @@ Phantom이 Solana Pay QR을 열지 못할 때의 **공식 예비 경로**다 (PR
 | 승인 시간 | 거래를 받은 뒤 약 30초. 넘기면 `Blockhash not found`가 나오고 화면이 POST를 다시 불러 새 거래로 다시 묻는다 |
 | 제출 | 화면이 `sendRawTransaction(서명된 바이트, { skipPreflight: false, preflightCommitment: "confirmed" })` |
 | 확인 | `GET /api/orders/{order_id}` 1.5초 폴링 → `status == "paid"`와 `receipt` → `SplitReceiptCard` ([orders §3.2](orders.md)) |
-| 화면 상태 | `loading` → `ready`(가게·금액·예상 보상) → `signing` → `submitted`(온체인 확인 대기) → `paid`(영수증) / `no_reward_offer`(6002·`REWARD_UNAVAILABLE`) / `rejected`(만료·이미 결제·기타) |
+| 화면 상태 | `loading` → `ready`(가게·금액·예상 보상) → `signing` → `submitted`(온체인 확인 대기) → `paid`(영수증) / `unconfirmed`(60초 안에 확인되지 않음 — 결과 모름, 실패가 아니다) / `no_reward_offer`(6002·`REWARD_UNAVAILABLE`) / `rejected`(만료·이미 결제·연결 실패·기타) |
 | 처음 열었을 때·폴링 중 | `order.status == "paid"` → 영수증(`paid`). `"expired"` → `rejected`(만료). `reward_preview.status == "budget_short"` → `no_reward_offer`. **`no_reward_offer` 중에 미리보기가 `reward`(예산 회복)나 `off_course`로 바뀌면 `ready`로 되돌리고 "보상 결제로 바뀌었습니다 / 코스 밖 결제로 바뀌었습니다. 확인하고 결제해 주세요"를 보인다.** 폴링 응답이 순서가 뒤바뀌어 오면 옛 응답은 버린다. 결제 버튼은 두 번 눌러도 요청이 하나만 나간다. **단 `/api/config`의 `demo_skip_precheck == true`이면 세 경우 모두 "결제 시도 (거절 확인용)" 버튼을 함께 보여 주고, 누르면 `reward` 쿼리 없이 `POST /api/pay/{id}` → 받은 거래를 서명·전송 없이 `simulateTransaction`(`sigVerify: false`, `replaceRecentBlockhash: false` — 서버 중계가 강제하고, 서버가 발급한 결제 거래만 받는다, [reads §0](reads.md))으로 **시뮬레이션만** 해서 프로그램의 거절(`already in use`·`6001`·`6002`)을 아래 4번 오류 표대로 보여 준다** (시연 3, 별도 검증 1). **시뮬레이션이 통과하면(그사이 예산 회복·코스 밖 등으로 조건이 바뀐 경우) 결제하지 않는다**: "프로그램이 이 거래를 거절하지 않습니다 — 조건이 바뀌었습니다 (서버 `message`). 보내지 않았습니다"를 보이고, 주문이 `pending`이면 `ready`로 돌려 정상 결제 버튼(보상 조건 재승인 검사를 거치는 경로)에서 따로 승인받게 한다 (ADR-015 #4) |
 | 승인 전 표시 | 가게명, 원화 결제 금액(`30,000원`), 연결 코스명, 예상 적립 포인트 또는 "보상 없음" 사유 ([orders §3](orders.md)의 `reward_preview.status`). 블록체인 용어를 쓰지 않는다 |
 
@@ -181,7 +181,7 @@ Phantom이 Solana Pay QR을 열지 못할 때의 **공식 예비 경로**다 (PR
 
 1. `GET /api/orders/{id}?wallet=<지갑>`으로 가게·금액·예상 보상을 보여준다 (`reward_preview`). 코스 선택 상태를 같이 보여주고, 이 화면에서 바로 고르거나 해제할 수 있게 한다 (`PUT /api/tourist/course`).
 2. "결제" 버튼 → `POST /api/pay/{id}` → 받은 거래를 지갑 **`signTransaction`으로 서명만** 받는다 → 화면이 `sendRawTransaction`(preflight 켬)으로 보낸다. 이렇게 해야 프로그램 오류 코드(`6001`, `6002` 등)를 화면이 직접 받는다. (Solana Pay QR 경로는 지갑이 보내므로 화면은 3단계 폴링으로만 결과를 안다.)
-3. 성공 응답(서명)을 받으면 `GET /api/orders/{id}`를 1.5초 간격으로 불러 `status == "paid"`와 `receipt`가 오면 스플릿 영수증을 보여준다. **온체인 확인 전에는 성공 화면을 띄우지 않는다.** 폴링과 함께 `getSignatureStatuses([서명])`를 1.5초마다 본다. `err`가 있으면 그 오류(필요하면 `getTransaction`의 로그)에 아래 4번 오류 표를 그대로 적용한다 (`6002` → `no_reward_offer`). 전송 뒤 **60초** 동안 `paid`도 `err`도 아니면 `rejected`("거래가 확정되지 않았습니다. 다시 시도해 주세요")로 바꾸고, 주문이 만료 전이면 POST부터 다시 할 수 있게 한다 (blockhash가 이미 만료됐으므로 옛 거래가 뒤늦게 체결될 수 없다).
+3. 성공 응답(서명)을 받으면 `GET /api/orders/{id}`를 1.5초 간격으로 불러 `status == "paid"`와 `receipt`가 오면 스플릿 영수증을 보여준다. **온체인 확인 전에는 성공 화면을 띄우지 않는다.** 폴링과 함께 `getSignatureStatuses([서명])`를 1.5초마다 본다. `err`가 있으면 그 오류(필요하면 `getTransaction`의 로그)에 아래 4번 오류 표를 그대로 적용한다 (`6002` → `no_reward_offer`). 전송 뒤 **60초** 동안 `paid`도 `err`도 아니면 `unconfirmed`("아직 확정 소식이 없어요")로 바꾼다. **실패로 단정하지 않는다**: 60초 안에 확인되지 않았어도 거래는 체결됐을 수 있다 (RPC·서버 조회 지연, blockhash 유효 기간은 약 150블록으로 60초 전후). 주문 조회는 계속 돌고, 주문이 만료 전이면 POST부터 다시 할 수 있게 한다 (같은 주문의 `order_record`는 한 번만 만들어지므로 두 거래가 모두 체결되지는 않는다). **완료 표시의 귀속** (4c 검수 수정): 영수증의 `tx_signature`가 이 화면이 보낸 거래의 서명(보내기 전에 서명된 거래에서 읽는다. 전송 응답이 연결 오류로 끊긴 거래도 포함)과 같으면 "결제 완료"다. 시간 초과·뒤이은 거절보다 이것이 우선한다. `tx_signature`가 아직 `null`이면 이 화면이 실제로 보낸 기록이 있고 지갑이 같을 때만 임시로 "결제 완료"로 보고, 채워지면 다시 대조한다. 이 화면에서 보낸 적이 없으면(다시 연 주문) 같은 지갑이어도 "기존 영수증"으로 보인다 ([design/screens §3](../design/screens.md) ③′).
 4. 오류 처리:
 
 | 받은 오류 | 화면 |
@@ -193,6 +193,7 @@ Phantom이 Solana Pay QR을 열지 못할 때의 **공식 예비 경로**다 (PR
 | `2040 ConstraintDuplicateMutableAccount`, `6004 SelfPayment`, POST의 `SELF_PAYMENT` | "가게 본인 지갑으로는 결제할 수 없습니다" |
 | 오류에 `SignatureFailure`가 있거나 메시지가 `/signature verification/i`에 맞음 (노드마다 문구가 다르다, [onchain_program §5.2](../architecture/onchain_program.md)) | "주문 내용이 바뀐 거래입니다 (거절됨)" (시연 3 변조) |
 | `Custom(1)` + 로그 `insufficient lamports` / `Custom(1)` + 로그 `Error: insufficient funds` | "수수료용 devnet SOL이 부족합니다" / "결제 토큰이 부족합니다" (가게 화면의 예치도 같은 규칙. `Custom(1)`만 보고 판단하지 않는다, [onchain_program §5.1](../architecture/onchain_program.md)) |
+| 프로그램 오류 번호·로그 없이 RPC 중계(`/api/rpc`)나 데모 서명 API에 닿지 못함: HTTP 429·5xx(게이트웨이 HTML 포함), `Failed to fetch` 등 (전송·시뮬레이션 공통, `lib/client/chain.ts` `describeFailure` → `kind: "unreachable"`) | 체인 거절과 구분한다. 연결 문구 "서버에 잠시 연결할 수 없어요. 잠시 뒤 다시 시도해 주세요."와 연결 팝업(`SERVER_UNREACHABLE`)만 보이고, 서버 오류 원문(HTML·RPC 주소)은 보이지 않는다. 거절 확인(시뮬레이션) 결과 칸에도 "프로그램이 거절함"을 붙이지 않는다 |
 | 그 밖 | 오류 이름과 로그 첫 줄 표시 |
 
 Solana Pay QR 경로에서 `REWARD_UNAVAILABLE`을 받은 지갑은 `message`만 보여줄 수 있다. 그때 관광객은 웹 QR 경로로 "보상 없이 결제"를 한다. `details.no_reward_url`에 `solana:` 링크(`<PUBLIC_BASE_URL>/api/pay/{id}?reward=0`을 URL 인코딩)도 함께 준다.

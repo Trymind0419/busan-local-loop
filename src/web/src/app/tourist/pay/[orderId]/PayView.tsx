@@ -15,13 +15,15 @@ import { payBlockCopy, txFailureCopy, type BlockCopy } from "@/lib/payBlock";
 import type { Course, OrderResponse } from "@/lib/types";
 import { api, b64ToBytes, HttpError, num, short, won } from "@/lib/client/util";
 import { useNow } from "@/lib/client/hooks";
-import { checkSignature, describeFailure, isTxFailure, sendSigned, simulateUnsigned, type TxFailure } from "@/lib/client/chain";
+import { checkSignature, describeFailure, isTxFailure, sendSigned, simulateUnsigned, txSignature, type TxFailure } from "@/lib/client/chain";
+import { addSent, isMyReceipt, type SentTx } from "@/lib/client/payOutcome";
 
 type Phase =
   | { name: "loading" }
   | { name: "ready" }
   | { name: "signing"; note?: string; detail?: string }
   | { name: "submitted"; sig: string }
+  | { name: "unconfirmed"; sig: string } // 확인 제한 시간이 지났다 — 실패가 아니라 결과를 아직 모른다 (4c 검수 🔴1)
   | { name: "paid" }
   | { name: "no_reward_offer"; reason: string }
   | { name: "rejected"; text: string; retry: boolean };
@@ -51,6 +53,8 @@ export function PayView({ orderId }: { orderId: string }) {
   const [block, setBlock] = useState<BlockCopy | null>(null); // 결제 막힘 팝업 (ADR-016)
   // 이 화면에서 마지막으로 누른 결제가 막힌 이유. 주문이 이미 (다른 결제로) 끝났을 때 기존 영수증과 구분해 보여 준다 (4b 후속 ④).
   const [lastReject, setLastReject] = useState<string | null>(null);
+  // 이 화면이 보낸(또는 전송 응답이 끊겨 보냈는지 모르는) 거래. 영수증이 이 서명이면 "결제 완료"다 (payOutcome.ts).
+  const [sent, setSent] = useState<readonly SentTx[]>([]);
   const phaseRef = useRef(phase);
   phaseRef.current = phase;
   const paying = useRef(false);
@@ -101,7 +105,7 @@ export function PayView({ orderId }: { orderId: string }) {
       setPhase({ name: "rejected", text: "주문이 만료되었습니다. 가게에서 새 주문을 만들어 주세요", retry: false });
       return;
     }
-    if (p === "rejected") return;
+    if (p === "rejected" || p === "unconfirmed") return;
     if (p === "no_reward_offer") {
       // 무보상 제안 중에 예산이 회복되었거나 코스 밖이 되면 제안을 거두고 바뀐 조건으로 다시 승인받는다 (ADR-015 #4).
       const st = data.reward_preview?.status;
@@ -190,6 +194,13 @@ export function PayView({ orderId }: { orderId: string }) {
       try {
         signed = await signer.sign(tx);
       } catch (e) {
+        if (e instanceof HttpError) {
+          // 데모 서명 API(/api/demo/sign)의 오류. 연결 끊김(SERVER_UNREACHABLE)은 POST /api/pay와 같은 연결 팝업으로 보인다.
+          setBlock(payBlockCopy(e.code, e.details, "tourist", e.message));
+          setLastReject(e.message);
+          setPhase({ name: "rejected", text: e.message, retry: true });
+          return;
+        }
         const msg = (e as Error).message ?? String(e);
         setLastReject(msg === "WALLET_CHANGED" ? "지갑이 거래를 바꿔 보내지 않았습니다" : "지갑에서 승인하지 않았습니다");
         if (msg === "WALLET_CHANGED") {
@@ -200,7 +211,17 @@ export function PayView({ orderId }: { orderId: string }) {
         }
         return;
       }
-      const sig = await sendSigned(signed, orderRecord);
+      const from = signer.address;
+      const localSig = txSignature(signed);
+      let sig: string;
+      try {
+        sig = await sendSigned(signed, orderRecord);
+      } catch (e) {
+        // 전송 응답이 끊기면 거래가 체인에 닿았는지 모른다. 서명을 기록해 두어, 뒤늦게 이 서명의 영수증이 오면 성공으로 본다.
+        if (localSig && isTxFailure(e) && e.kind === "unreachable") setSent((s) => addSent(s, localSig, from));
+        throw e;
+      }
+      setSent((s) => addSent(s, sig, from));
       setLastSig(sig);
       setPhase({ name: "submitted", sig });
       const until = Date.now() + 60_000;
@@ -217,8 +238,8 @@ export function PayView({ orderId }: { orderId: string }) {
           return;
         }
       }
-      setLastReject("거래가 확정되지 않았습니다");
-      setPhase({ name: "rejected", text: "거래가 확정되지 않았습니다. 다시 시도해 주세요", retry: true });
+      // 제한 시간 안에 확정 소식이 없다: 실패로 단정하지 않는다. 주문 조회는 계속 돌고, 이 서명의 영수증이 오면 결제 완료로 바뀐다.
+      setPhase({ name: "unconfirmed", sig });
     } catch (e) {
       if (e instanceof HttpError) {
         if (e.code !== "REWARD_UNAVAILABLE") {
@@ -272,7 +293,8 @@ export function PayView({ orderId }: { orderId: string }) {
       }
       setProbeState({ busy: false, text: `프로그램이 거절함: ${sim.text}`, code: sim.code });
     } catch (e) {
-      if (isTxFailure(e)) setProbeState({ busy: false, text: `프로그램이 거절함: ${e.text}`, code: e.code });
+      if (isTxFailure(e) && e.kind === "unreachable") setProbeState({ busy: false, text: e.text }); // 연결 실패는 프로그램 거절이 아니다
+      else if (isTxFailure(e)) setProbeState({ busy: false, text: `프로그램이 거절함: ${e.text}`, code: e.code });
       else setProbeState({ busy: false, text: (e as Error).message });
     }
   }
@@ -284,11 +306,9 @@ export function PayView({ orderId }: { orderId: string }) {
   const busy = phase.name === "signing" || phase.name === "submitted";
   const selectedCourse = rp?.course_id ?? null;
   const receipt = data?.receipt ?? null;
-  // 완료 표시는 이 화면이 보낸 거래가 그 영수증일 때만 "결제 완료". 다른 결제로 끝났거나 이번 시도가 막혔으면 기존 영수증으로 구분한다.
-  const mine =
-    receipt !== null &&
-    !lastReject &&
-    (lastSig ? receipt.tx_signature === lastSig || (receipt.tx_signature === null && receipt.tourist === wallet) : receipt.tourist === wallet);
+  // 완료 표시는 이 화면이 보낸 거래가 그 영수증일 때만 "결제 완료". 서명이 같으면 시간 초과·뒤이은 거절보다 성공이 우선이고,
+  // 이 화면에서 보낸 적이 없으면(다시 연 주문) 같은 지갑이어도 기존 영수증으로 구분한다 (payOutcome.ts).
+  const mine = isMyReceipt(receipt, sent);
 
   return (
     <>
@@ -417,6 +437,22 @@ export function PayView({ orderId }: { orderId: string }) {
                 <b>솔라나에서 확인 중</b>
                 <p>확인되기 전에는 성공으로 표시하지 않아요. 거래 {short(phase.sig)}</p>
                 <span className="state-bar" aria-hidden="true" />
+              </div>
+            )}
+
+            {phase.name === "unconfirmed" && (
+              <div className="stack" data-testid="unconfirmed">
+                <div className="banner warn">
+                  아직 확정 소식이 없어요
+                  <span className="small">
+                    거래 {short(phase.sig)}를 보냈지만 60초 안에 확인되지 않았습니다. 실패로 보지 않고 계속 확인합니다. 확정되면 이 화면이 영수증으로 바뀝니다.
+                  </span>
+                </div>
+                {o.status === "pending" && (
+                  <button className="btn block ghost" disabled={!signer} onClick={() => pay(false)} data-testid="pay-retry-btn">
+                    다시 시도
+                  </button>
+                )}
               </div>
             )}
 

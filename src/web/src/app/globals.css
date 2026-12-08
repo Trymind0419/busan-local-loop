@@ -452,7 +452,7 @@ input[type="radio"] { accent-color: var(--blue); margin: 0; }
 @media (max-width: 720px) {
   .hdr-in { height: 56px; padding: 0 14px; gap: 8px; }
   .hdr-ctx, .hdr-net { display: none; }
-  .hdr-logo img { height: 22px; }
+  .hdr-logo img { height: 24px; } /* 가로 조합 최소 높이 (brand.md §2.2) */
   .hdr-nav a { padding: 8px 9px; font-size: var(--fs-sm); }
   .hdr-nav a[aria-current="page"]::after { left: 9px; right: 9px; bottom: -9px; }
   .page { padding: 20px 16px 56px; }

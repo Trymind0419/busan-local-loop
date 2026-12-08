@@ -99,7 +99,7 @@ test("성공 응답은 지금처럼 JSON 본문", async () => {
 
 test("RPC 중계가 HTML 502를 돌려준 거래 오류도 본문을 보이지 않는다 (describeFailure)", () => {
   const f = describeFailure([], `502 Bad Gateway: ${CLOUDFLARE_502}`);
-  assert.equal(f.kind, "other");
+  assert.equal(f.kind, "unreachable"); // 체인 거절("other")과 구분한다 (4c 검수 🔴2)
   assert.equal(f.text, UNREACHABLE_MESSAGE);
   assert.ok(!f.text.includes("<"));
   assert.equal(describeFailure([], "TypeError: Failed to fetch").text, UNREACHABLE_MESSAGE);
