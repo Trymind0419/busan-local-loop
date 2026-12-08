@@ -2,6 +2,7 @@
 
 - 날짜·에이전트·브랜치: 2026-12-08 · claude · `Trymind0419/claude-web` (커밋 `cd3bb21` + 이 인수인계 커밋)
 - 단계: 2(개발) — 3b. 다음은 Codex 검수(`/cross-review`) → 지휘자 병합(오너 허락 뒤) → 촬영 전 리셋
+- **이후 갱신**: Codex 검수 REJECT(`002c385`) 수정과 그 확인은 [2026-12-08_claude_web-fix.md](2026-12-08_claude_web-fix.md)에 있다. 아래 "명세와 다른 점"·"못 한 것"의 명세 반영도 그 수정에서 했다. §Phantom 표는 2026-12-08 오너 실기기 결과로 고쳤다.
 
 ## 한 것 (바뀐 파일 경로)
 
@@ -38,21 +39,25 @@
 - 터널 경유(`https://*.trycloudflare.com`): `GET /api/pay/{id}` → `{label, icon}`(icon도 https), 주문의 `solana_pay_url`·`web_pay_url`·`phantom_browse_url`이 https 터널 주소로 나온다.
 - `bun run typecheck` 오류 없음, `bun run build` 성공. 빌드 결과 브라우저 묶음(`.next/static`)에 RPC 키 문자열 없음.
 
-## Phantom 실기기 점검 (solana_pay §8) — 7항목 모두 **확인 못함**
+## Phantom 실기기 점검 (solana_pay §8) — 2026-12-08 오너 실기기 (점검 종료: 오너 판단 "핵심 경로 동작 확인됨")
 
-휴대폰이 없어 지휘자에게 `ask`로 오너 점검을 요청했으나 지휘자가 답 없이 끝났다(시스템 안내: "스스로 정하고 보고하라"). 그래서 다음처럼 정했다.
+오너가 PC 앞에서 Phantom(Testnet Mode, Solana Devnet) **Account 1** `OWNER_WALLET_HIDDEN`로 점검했다 (지휘자 지시 (나): 시드에 없는 새 지갑이라 플랫폼 키·민트 권한으로 devnet SOL 0.2와 결제 토큰 15,000을 보내고 코스를 골라 둠 — [Fund](https://explorer.solana.com/tx/OWNER_TX_HIDDEN?cluster=devnet)). 서버는 `DEMO_SKIP_PRECHECK=true`, cloudflared 터널. 결과는 지휘자가 전달한 오너 답이다.
 
 | # | 항목 | 결과 |
 |--:|---|---|
-| 1 | Solana Pay QR ① 기본 카메라 ② Phantom 스캐너 → 승인 화면 | 확인 못함 (서버 GET/POST는 터널로 200 확인) |
-| 2 | Phantom 바로 열기 QR → 인앱 브라우저·지갑 연결 | 확인 못함 |
-| 3 | 서명자 2명 거래의 "This dApp could be malicious" 경고 | 확인 못함 |
-| 4 | Phantom이 거래를 고치는가 | 확인 못함 (웹 경로는 서명 뒤 메시지 바이트를 비교해 다르면 보내지 않는다. Solana Pay 경로는 `order_attestations.message_sha256`과 체인 거래를 비교하면 된다) |
-| 5 | Wallet Adapter `signTransaction` | 확인 못함 (안 되면 `window.phantom.solana.signTransaction`으로 넘어가게 해 둠) |
-| 6 | 약 30초 안 승인 | 확인 못함 (웹 경로는 blockhash 만료 때 한 번 새 거래로 다시 묻는다) |
-| 7 | 시뮬레이션 실패 때 오류 이름 | 확인 못함 |
+| 1 | Solana Pay QR ① 기본 카메라 ② Phantom 스캐너 → 승인 화면 | ① **OK** — 가게 B 2,000 주문(`…724000`): 승인 화면 → 승인 → PC에 스플릿 영수증(가게 +2,000, 금고 −200 → 80/40/80, 신규) [Pay](https://explorer.solana.com/tx/OWNER_TX_HIDDEN?cluster=devnet) (Success, 71,229 CU, fee payer 3Fex…zdy3, 2번째 서명자 platform BMBX…Jxuz). ② **스캐너를 찾지 못함** — Phantom 앱의 검색창·"+" 메뉴·앱 아이콘 길게 누르기 어디에도 QR 스캐너가 없었다. **촬영은 ① 기본 카메라 경로** |
+| 2 | Phantom 바로 열기 QR → 인앱 브라우저·지갑 연결 | 확인 못함 (오너가 생략) |
+| 3 | 서명자 2명 거래의 "This dApp could be malicious" 경고 | **안 뜸**. 대신 노란 배너 "This domain is new. Only proceed if you trust this site." (trycloudflare 새 도메인 탓으로 보임). 아이콘·Message(가게 이름) 정상. 토큰은 "−2,000 Unknown"으로 보인다 (결제 토큰 민트에 이름·기호 메타데이터가 없음). SOL −0.001836(Rent 포함), 수수료 0.00001 |
+| 4 | Phantom이 거래를 고치는가 | **안 고침** — 위 거래의 메시지 SHA-256 = 서버가 공동 서명할 때 남긴 `order_attestations.message_sha256` (이 주문의 서명 기록 2건 중 2번째와 일치. 로그상 GET→POST 쌍이 약 9초 간격으로 두 번 = 스캔 두 번). 확인 스크립트는 아래 "확인 방법" |
+| 5 | Wallet Adapter `signTransaction` | 확인 못함 (오너가 생략. 안 되면 `window.phantom.solana.signTransaction`으로 넘어가게 해 둠) |
+| 6 | 약 30초 안 승인 | 측정 못함 (오너 체감상 문제없음) |
+| 7 | 시뮬레이션 실패 때 오류 이름 | 서버가 오류(409 `INSUFFICIENT_TOKEN` 등, 그리고 아래 500)를 주면 Phantom은 `message`를 보여 주지 않고 "We couldn't load this transaction request. The QR code may be expired, invalid, or the server is unavailable."만 띄운다 (solana_pay §7에 반영). 만료 QR은 확인 못함. → **프로그램 거절 장면(시연 3·별도 검증 1)은 웹 결제 경로로 찍는다** |
 
-**촬영 경로 판단 (Q-30)**: 실기기 확인 전까지는 **웹 결제 화면 + 데모 서명 보조**로 찍는 것을 권한다. 이 경로는 위 시연 1~6을 devnet에서 끝까지 돌렸다. Phantom 경로로 찍으려면 촬영 전에 오너가 위 7항목을 확인해야 한다. 점검 절차: Phantom Testnet Mode(Solana Devnet) → 오너 터미널에서 `cd src && bun run demo:reset -- --print-import tourist_2`로 키 가져오기(비밀키는 터미널에만) → PC에서 `https://<터널>/merchant` → 가게 B 2,000원 QR → 항목 1~6, 7은 `DEMO_SKIP_PRECHECK=true`로 켜고 3초 주문을 10초 뒤 스캔.
+**촬영 경로 결론**: 정상 결제(시연 2·4)는 Phantom + 휴대폰 기본 카메라 + Solana Pay QR로 찍을 수 있다. 거절·재승인 장면은 웹 결제 화면(촬영 PC는 데모 서명 가능)으로 찍는다. 승인 화면의 "This domain is new" 배너와 토큰 "Unknown" 표시는 영상에 그대로 나온다 (고정 도메인·민트 메타데이터는 이번 범위 밖).
+
+점검 중 생긴 문제: 두 번째 시도(`POST /api/pay`)가 **500** `Cannot read properties of undefined (reading 'paymentMint')`였다. 원인은 새 지갑이 아니라, 검수 수정 도중 `assertInvariants`에 체인 Config 인자를 아직 넘기지 않은 파일이 dev 서버에 바로 반영된 것. `cb2c1a5`에서 고쳤고 같은 지갑으로 200 확인. 이후 지휘자 지시로 점검이 끝날 때까지 dev 서버가 읽는 파일은 고치지 않았다 (나머지 수정은 scratchpad 복사본에서 준비).
+
+**촬영 경로 판단 (Q-30) — 점검 전에 쓴 것, 위 결론이 우선**: 실기기 확인 전까지는 **웹 결제 화면 + 데모 서명 보조**로 찍는 것을 권한다. 이 경로는 위 시연 1~6을 devnet에서 끝까지 돌렸다. Phantom 경로로 찍으려면 촬영 전에 오너가 위 7항목을 확인해야 한다. 점검 절차: Phantom Testnet Mode(Solana Devnet) → 오너 터미널에서 `cd src && bun run demo:reset -- --print-import tourist_2`로 키 가져오기(비밀키는 터미널에만) → PC에서 `https://<터널>/merchant` → 가게 B 2,000원 QR → 항목 1~6, 7은 `DEMO_SKIP_PRECHECK=true`로 켜고 3초 주문을 10초 뒤 스캔.
 
 ## devnet 끝 상태 (2026-12-08 09:10 KST 무렵)
 
