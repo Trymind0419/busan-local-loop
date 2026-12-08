@@ -1,4 +1,4 @@
-# API 설계 — 참여형 경제 (Next.js 서버)
+# API 설계 — 로컬 루프 (Next.js 서버)
 
 > 2026-12-07 2단계 설계 (Claude). 3b단계(웹 개발)가 이 문서만 보고 `src/web/src/app/api/*`를 만든다. 온체인 규칙은 [onchain_program.md](../architecture/onchain_program.md)가 기준이다. 서버는 **돈의 규칙을 정하지 않는다**: 코스 귀속을 확인해 공동 서명하고, 화면용 조회를 모아 줄 뿐이다. 결제 성공·잔액·포인트·예정 수익은 항상 온체인을 읽어 보여준다.
 
