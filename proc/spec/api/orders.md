@@ -67,10 +67,12 @@
     "vault_balance": 100000,
     "reward_available": true
   },
-  "receipt": null
+  "receipt": null,
+  "last_attempt": null
 }
 ```
 
+- `last_attempt`는 이 주문의 마지막 `POST /api/pay/{id}` 결과다 (§3.3, [ADR-016](../decisions/ADR-016_결제시도기록_last_attempt_결제막힘팝업.md)). 시도가 없으면 `null`.
 - `reward_preview`는 `?wallet=<관광객 지갑>`을 주면 그 지갑의 선택 코스로 계산한다. 지갑을 안 주면 `null`. **승인 화면의 "예상 보상"의 재료**이지 보증이 아니다 (실제 값은 온체인이 정한다). 계산은 `src/shared/settlement.ts`(프로그램 `math.rs`와 같은 식)를 쓴다.
 
 | `status` | 조건 | 승인 화면 문구 (features §4.2) |
@@ -166,6 +168,35 @@
 - `viewer = "tourist"`는 3줄에서 `관광객 포인트 +600`을 강조하고 "내 적립 포인트"로 부른다.
 - **화면 용어 규칙** (Web2처럼 보이게, 리서치의 DashX·Peaks 패턴): 금액은 `원`으로 쓰고 천 단위 쉼표를 넣는다. `lamports`, `PDA`, `CPI`, `bps`, `decimals` 같은 말은 화면에 쓰지 않는다. 블록체인이라는 사실은 6줄의 Explorer 링크와 주소 축약 표기(`8vCx…3Jj7`)로만 드러낸다.
 - 검산용 고정 예: 시연 2 `30,000 / 3,000 / 1,200·600·1,200 / 신규 / 97,000`, 시연 4 `5,000 / 500 / 200·100·200 / 재방문 (2회차) / 96,500`.
+
+### 3.3 마지막 결제 시도 — `last_attempt` ([ADR-016](../decisions/ADR-016_결제시도기록_last_attempt_결제막힘팝업.md))
+
+Phantom은 서버 거절 이유를 보여 주지 않는다. 그래서 QR을 띄운 가게 화면이 이 값을 폴링해 이유를 팝업으로 알린다.
+
+```json
+"last_attempt": {
+  "seq": 2,
+  "kind": "rejected",
+  "code": "INSUFFICIENT_TOKEN",
+  "message": "결제 토큰이 부족합니다",
+  "details": { "balance": 13000, "amount": 30000 },
+  "at": 1796633412,
+  "account": "8vCx…3Jj7"
+}
+```
+
+| 필드 | 뜻 |
+|---|---|
+| `seq` | 이 주문의 시도 번호. 1부터, `POST /api/pay/{id}`가 끝날 때마다 +1. 화면은 `seq`가 커졌을 때만 새 시도로 본다 (같은 시도로 팝업을 두 번 띄우지 않는다) |
+| `kind` | `rejected`(서버가 거절, [solana_pay §7](solana_pay.md)의 오류 응답) · `issued`(거래를 발급해 지갑에 보냄 — 손님 휴대폰에 승인 화면이 떴다) |
+| `code` | `rejected`: 오류 코드 ([README §2](README.md)) · `issued`: `null` |
+| `message` | `rejected`: 서버 오류 문구 · `issued`: 지갑에 보낸 `message` (`광안리 파도 카페 30,000원 · 예상 적립 포인트 600`) |
+| `details` | `rejected`: 오류의 `details` 중 숫자·참거짓·`field`만 (공개키는 줄이고, RPC 원문·URL은 버린다) · `issued`: `{on_course, expect_reward}` |
+| `at` | 서버 기록 시각 (unix 초) |
+| `account` | 요청의 지갑 주소를 줄인 값 (`앞 4자…뒤 4자`). 형식이 틀렸으면 `null` |
+
+- 주문당 1줄을 덮어쓴다 (마지막 시도만). 주문 번호가 없거나 형식이 틀린 요청은 기록하지 않는다.
+- 결제 완료 판단에는 쓰지 않는다 (완료는 §3.1의 온체인 확인만). `issued`는 "지갑에 보냈다"일 뿐, 손님이 승인했는지는 모른다.
 
 ## 4. `GET /api/orders` — 가게 최근 주문 (성과 리포트 하단 목록)
 

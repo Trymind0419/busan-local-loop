@@ -71,6 +71,7 @@
 
 - 2·3단계는 DB만으로 답할 수 있는 확인(`paid`·만료)을 먼저 하고, 그다음에 체인을 읽는다(`OrderRecord` PDA 조회 → 체인 `Config` 조회). 이미 결제·만료된 주문은 RPC 없이 바로 거절된다.
 - `body`가 JSON 객체가 아니면(`null`·배열·숫자) `400 INVALID_REQUEST`.
+- **시도 기록** ([ADR-016](../decisions/ADR-016_결제시도기록_last_attempt_결제막힘팝업.md)): 응답을 돌려주기 직전에 그 주문의 마지막 시도를 `order_pay_attempts`에 덮어쓴다 — 7단계까지 통과하면 `issued`, 1~7단계 어디서든 거절되면(RPC·내부 오류 포함) `rejected` + 코드·메시지·`details`. 주문이 없으면(1단계 `ORDER_NOT_FOUND`·주문 번호 형식 오류) 기록하지 않는다. 기록은 응답 본문·상태를 바꾸지 않는다. 가게 화면은 이것을 `GET /api/orders/{id}`의 `last_attempt`로 받는다 ([orders §3.3](orders.md)).
 
 4단계 — SOL 필요액 (상수로 박지 않는다)
 - `필요액 = 수수료 10,000 lamports(서명 2개 × 5,000) + 새로 만들 계정의 Rent 합`. 새로 만들 계정: `OrderRecord`(항상), `VisitRecord`·`TouristPoints`(그 PDA가 아직 없을 때만).
@@ -210,7 +211,7 @@ Solana Pay QR 경로에서 `REWARD_UNAVAILABLE`을 받은 지갑은 `message`만
 
 ## 7. 오류 응답
 
-HTTP 상태 + `{"message": "<지갑에 보일 한국어 문장>", "code": "<코드>", "details": {...}}`. 오류 본문 `{"message"}`는 Solana Pay 규격 **v1.1(알파)의 선택 항목**이다 (v1.0에는 오류 본문 정의가 없다). 규격이 추가 필드를 허용하라고 권고하므로 `code`·`details`를 붙인다. `message`는 80자 이내로 쓴다. **Phantom은 이 문장을 보여 주지 않는다** (2026-12-08 실기기: `409 INSUFFICIENT_TOKEN`·`500`에 모두 자체 문구 "We couldn't load this transaction request. The QR code may be expired, invalid, or the server is unavailable."만 띄웠다) — 그래서 거절 사유를 보여 줘야 하는 시연은 웹 결제 화면으로 한다.
+HTTP 상태 + `{"message": "<지갑에 보일 한국어 문장>", "code": "<코드>", "details": {...}}`. 오류 본문 `{"message"}`는 Solana Pay 규격 **v1.1(알파)의 선택 항목**이다 (v1.0에는 오류 본문 정의가 없다). 규격이 추가 필드를 허용하라고 권고하므로 `code`·`details`를 붙인다. `message`는 80자 이내로 쓴다. **Phantom은 이 문장을 보여 주지 않는다** (2026-12-08 실기기: `409 INSUFFICIENT_TOKEN`·`500`에 모두 자체 문구 "We couldn't load this transaction request. The QR code may be expired, invalid, or the server is unavailable."만 띄웠다) — 그래서 거절 사유를 보여 줘야 하는 시연은 웹 결제 화면으로 한다. Phantom으로 찍었을 때는 서버가 거절을 기록하고(§3.1 시도 기록), **QR을 띄운 가게 화면이 이유를 팝업으로** 보인다 ([ADR-016](../decisions/ADR-016_결제시도기록_last_attempt_결제막힘팝업.md)).
 
 | 코드 | HTTP | `message` 예 |
 |---|---:|---|
