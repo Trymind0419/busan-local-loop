@@ -12,7 +12,8 @@
 1. `git merge main` (3b 웹 `src/web`과 리허설 결과가 `main`에 있다)
 2. 읽을 것: `proc/state/CURRENT_STATE.md`(촬영 주의·리허설 결과), `proc/state/handoffs/2026-12-08_claude_web.md`(화면 목록·실행 방법), `proc/state/handoffs/2026-12-08_codex_rereview-claude-web.md`(🟡), `proc/spec/hackathon_guideline.md` §5·§6, `proc/spec/FSD/seed_data.md` §4·§5, `proc/spec/business_model.md`, `proc/spec/pitch_qna.md`
 3. 지난번 초안은 `output/brand/`에 있다. **`output/`은 `.gitignore` 대상이라 커밋되지 않는다** → 쓸 것은 아래 경로로 옮긴다
-4. 오너가 참고 화면 캡처를 `output/design/refs/`에 넣을 수 있다. 있으면 먼저 본다 (참고 사이트: Refero, recent.design, Mobbin)
+4. **디자인 기준: `~/workspace/solana_proj/output/design/concept-b/index.html` (시안 B, 오너 승인 2026-12-08 "너무 좋아")**. 브라우저로 스크롤하며 본다. 구간·문구·움직임(광안대교 불빛 캔버스, 액자로 줄어드는 첫 화면, 낱말이 진해지는 문장, 고정 휴대폰, 로고 원이 펼쳐지는 배분 막대, 금고 거절 장면, 해변 경로)을 그대로 살려 Next.js로 옮긴다. 패키지 없이 쓴 코드라 그대로 옮길 수 있다
+5. 결제 막힘 팝업은 3f(`3f_claude_payblock.md`, claude-web 작업대)가 지금 만든다. 시연 화면(가게·관광객 결제)은 **3f가 main에 병합된 뒤** `git merge main`하고 손댄다. 팝업 부품(`PayBlockDialog`)은 새 디자인으로 다듬기만 한다
 
 ## 만들 것 (이 순서로, 단계마다 스크린샷과 함께 status 보고)
 1. **브랜드 토큰** (~13:00)
@@ -30,7 +31,7 @@
    - 아래: "devnet 테스트, 1토큰=1원 테스트 토큰" 안내와 출처. 규제 관련 표현은 단정하지 않는다
    - 구현: **패키지 추가 없이** CSS(`position: sticky`, `animation-timeline: view()`/`scroll()`)와 IntersectionObserver로. `transform`·`opacity`만 움직여 촬영 PC에서 끊김 없이. `prefers-reduced-motion`이면 움직임 없이 다 보이게. 휴대폰 390폭에서도 자연스럽게. 꼭 라이브러리가 필요하면 `ask`로 먼저 묻는다
    - 홈페이지 스타일은 `src/web/src/app/(landing)` 또는 `components/landing/` 아래 따로 두어 시연 화면 CSS와 섞이지 않게
-   - **①~③을 먼저 만들고 스크린샷으로 status 보고 → 오너 방향 확인 뒤 나머지** (오너가 앞 시안을 반려했다. 방향이 틀리면 일찍 고친다)
+   - 방향은 시안 B로 확정됐다. ①~⑦을 옮긴 뒤 스크린샷으로 status 보고. 데모 입구 링크는 같은 서버의 `/merchant`·`/tourist`·`/creator` 상대 경로로
 3. **시연 화면 다듬기** — 홈페이지와 같은 글꼴·색·크기 단계. 모든 칸을 같은 둥근 카드로 감싼 모습, 알약 배지 남발, "A · B · C" 가운뎃점 나열, ✔·→ 기호를 걷어낸다
    - 영상 순서: ① 관광객 코스·추천 가게 ② 웹 결제 ③ 결제 완료·스플릿 영수증 (홈페이지 ④의 막대와 같은 부품) ④ 가게 PC: 주문 QR(가장 크게)·광고비 금고(3,000원 기준선)·성과 ⑤ 제작자 예정 수익 ⑥ 공통 헤더
    - 움직임은 상태가 바뀔 때만 (영수증이 뜰 때 막대가 차오름, QR 결제 대기, 성공 표시). 스크롤 효과는 넣지 않는다
@@ -46,7 +47,9 @@
 - 확인은 로컬에서: `bash src/web/scripts/run.sh dev` (작업대 `APP_PORT`). devnet 거래는 화면 확인에 필요한 최소만, `demo:reset` 금지 (촬영 직전에 지휘자가 한다). `.env` 키 출력·커밋 금지
 - `cd src/web && bun run typecheck && bun run test && bun run build` 통과
 - 권한 창을 줄이려면 `$(...)`·heredoc·`cd <경로> && git`을 쓰지 않는다
-- 담당 경로 다시 등록: `bash scripts/board.sh release` 뒤 `AGENT_NAME=claude bash scripts/board.sh claim "브랜드·웹 디자인" src/web/src src/web/public/brand src/web/public/fonts src/web/public/icon.png proc/spec/design proc/spec/README.md` (`src/web` 전체를 등록하면 Antigravity의 `src/web/public/art`와 겹쳐 막힌다. `public/art/`는 손대지 않는다)
+- 담당 경로 다시 등록 (1·2단계): `bash scripts/board.sh release` 뒤 `AGENT_NAME=claude bash scripts/board.sh claim "브랜드·소개 홈페이지" src/web/src/app/page.tsx src/web/src/app/layout.tsx src/web/src/app/globals.css src/web/src/app/(landing) src/web/src/components/landing src/web/src/components/TopBar.tsx src/web/public/brand src/web/public/fonts src/web/public/icon.png proc/spec/design proc/spec/README.md`
+  - 3단계(시연 화면) 전에: 3f 병합 확인 → `git merge main` → release 뒤 `src/web/src/app/merchant src/web/src/app/tourist src/web/src/app/creator src/web/src/components`를 더해 다시 claim
+  - `src/web` 전체를 등록하면 Antigravity의 `src/web/public/art`, 3f의 서버·시연 화면 경로와 겹쳐 막힌다. `public/art/`는 손대지 않는다
 
 ## 끝낼 때
 1. 커밋 → `/session-handoff`로 `proc/state/handoffs/2026-12-08_claude_design-web.md` (바뀐 화면, 스크린샷 경로, 못 한 것)
