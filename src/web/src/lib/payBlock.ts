@@ -26,7 +26,10 @@ const n = (d: Details, k: string): number | null => (typeof d[k] === "number" &&
 const s = (d: Details, k: string): string | null => (typeof d[k] === "string" ? (d[k] as string) : null);
 const sol = (lamports: number) => `${(lamports / 1e9).toLocaleString("ko-KR", { minimumFractionDigits: 4, maximumFractionDigits: 4 })} SOL`;
 const again = (v: Viewer) => (v === "merchant" ? "다시 찍어 달라고 해 주세요" : "다시 결제해 주세요");
-const clock = (sec: number) => new Date(sec * 1000).toLocaleTimeString("ko-KR", { hour12: false });
+const clock = (sec: number) => {
+  const d = new Date(sec * 1000);
+  return [d.getHours(), d.getMinutes(), d.getSeconds()].map((x) => String(x).padStart(2, "0")).join(":");
+};
 
 /** 서버 오류 코드 → 팝업 문구. Record<ErrorCode, …>라 코드가 늘면 타입 검사에서 걸린다 (테스트도 본다). */
 export const PAY_BLOCK_COPY: Record<ErrorCode, CopyFn> = {
@@ -184,7 +187,7 @@ export const ISSUED_TIMEOUT_SEC = 60;
 export function issuedTimeoutCopy(): BlockCopy {
   return {
     title: `손님 휴대폰에 결제 내용이 뜬 지 ${ISSUED_TIMEOUT_SEC}초가 지났지만 결제가 기록되지 않았습니다`,
-    facts: "서버는 거래를 보냈고, 체인에는 아직 주문 기록이 없습니다",
+    facts: "서버는 거래를 보냈고, 아직 온체인 주문 기록이 없습니다",
     action: "휴대폰에서 승인했는지, Phantom이 Devnet(Testnet Mode)인지, 지갑에 수수료용 SOL이 있는지 확인해 주세요",
     tone: "warn",
     code: "NOT_CONFIRMED",

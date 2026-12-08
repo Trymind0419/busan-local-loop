@@ -543,8 +543,11 @@ function OrderPanel({ merchantId, hasVault, onPaid }: { merchantId: string; hasV
               )}
               {waitingIssued ? (
                 <div className="pb-status" role="status" data-testid="pay-issued-status">
-                  <span className="spin" /> 손님 휴대폰에 결제 내용이 떴어요. 승인을 기다리는 중
-                  {issued?.account ? <span className="small">(지갑 {issued.account})</span> : null}
+                  <span className="spin" />
+                  <span>
+                    손님 휴대폰에 결제 내용이 떴어요. 승인을 기다리는 중
+                    {issued?.account ? <span className="pb-status-sub"> · 지갑 {issued.account}</span> : null}
+                  </span>
                 </div>
               ) : (
                 <div className="muted small">

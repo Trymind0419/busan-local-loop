@@ -102,3 +102,8 @@
   font-size: 0.9rem;
   width: 100%;
 }
+.pb-status-sub {
+  font-weight: 600;
+  opacity: 0.8;
+  white-space: nowrap;
+}
