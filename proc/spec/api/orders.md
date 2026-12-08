@@ -85,8 +85,8 @@
 
 1. DB `status == 'paid'`면 위 `receipt`를 DB 캐시와 함께 돌려준다 (`tx_signature` 포함).
 2. `pending`이면 `OrderRecord` PDA(`["order", merchant, order_id_le]`)를 `getAccountInfo`로 읽는다.
-   - **존재**하면 결제 완료다. 계정 데이터로 `receipt`를 채우고 DB를 `paid`로 갱신한다. 이 방식이라 **Phantom이 직접 제출한 거래도** 서버가 서명을 몰라도 확인된다.
-   - 거래 서명 찾기: `getSignaturesForAddress(order_record_pda, {limit: 20})` 결과에는 **실패한 거래도 섞여 있다** (예: 결제 뒤 같은 주문으로 재결제를 시도해 `already in use`로 실패한 거래가 preflight 없이 올라간 경우). `err == null`인 것만 남겨 가장 오래된 것부터 `getTransaction`으로 열어 `ad_vault` 프로그램의 `pay` 명령이 들어 있는지 확인하고, 처음 맞는 것을 `tx_signature`로 쓴다.
+   - **존재**하면 결제 완료다. 먼저 `OrderRecord`의 `merchant`·`order_id`·`amount`·`expires_at`이 DB 주문과 같은지 본다. 다르면 `paid`로 저장하지 않고 `500 INTERNAL` "온체인 주문 기록이 이 주문과 다릅니다: …"로 알린다 (같은 출연진 지갑을 쓰는 다른 DB가 같은 주문 번호를 결제한 경우를 진단하려는 것). 같으면 계정 데이터로 `receipt`를 채우고 DB를 `paid`로 갱신한다. 이 방식이라 **Phantom이 직접 제출한 거래도** 서버가 서명을 몰라도 확인된다.
+   - 거래 서명 찾기: `getSignaturesForAddress(order_record_pda, {limit: 20})` 결과에는 **실패한 거래도 섞여 있다** (예: 결제 뒤 같은 주문으로 재결제를 시도해 `already in use`로 실패한 거래가 preflight 없이 올라간 경우). `err == null`인 것만 남겨 가장 오래된 것부터 `getTransaction`으로 열어 `ad_vault` 프로그램의 `pay` 명령이 들어 있고 **그 명령의 `order_record` 계정(16번째)이 이 주문의 PDA인지** 확인하고, 처음 맞는 것을 `tx_signature`로 쓴다. 서명 조회 자체가 실패하면(RPC 오류) 영수증은 먼저 돌려주고 다음 조회에서 다시 찾는다.
    - `vault_balance_after`(그 결제 직후 금고 잔액)는 같은 거래의 `meta.postTokenBalances`에서 `vault_token` 계정의 `uiTokenAmount.amount`를 읽는다. 지금의 금고 잔액을 쓰지 않는다 (나중에 다시 조회하면 값이 달라진다).
    - 서명을 아직 못 찾았으면(RPC 지연) `paid`와 영수증 값은 먼저 저장하고 `tx_signature`·`explorer_url`·`vault_balance_after`는 `null`로 준다. `tx_signature`가 비어 있는 `paid` 주문은 **조회할 때마다 다시 찾는다**. 화면은 Explorer 링크가 `null`인 동안 "거래 확인 중"으로 둔다.
    - **없으면** `pending`. `now > expires_at`이면 응답의 `status`를 `"expired"`로 계산해서 준다(저장은 `pending` 유지: 시각으로 계산).
