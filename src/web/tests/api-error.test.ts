@@ -64,15 +64,30 @@ test("Solana Pay 형식 {message, code}와 게이트웨이 상태의 JSON 메시
   assert.equal(rpc.message, "devnet RPC 응답이 없습니다");
 });
 
-test("JSON이 아니거나 메시지가 없는 그 밖의 오류 → 본문 대신 상태 문구", () => {
-  const html = toHttpError(500, "<html><body>Internal Server Error</body></html>");
-  assert.equal(html.code, "HTTP_500");
-  assert.equal(html.message, "요청을 처리하지 못했어요 (HTTP 500)");
+test("JSON이 아닌 429·5xx(HTML 500 포함) → 연결 실패 SERVER_UNREACHABLE (ADR-018 #3, 4c 재검수)", () => {
+  for (const s of [429, 500, 501, 507]) {
+    const e = toHttpError(s, "<html><body>Internal Server Error</body></html>");
+    assert.equal(e.code, SERVER_UNREACHABLE, `HTTP ${s}`);
+    assert.equal(e.message, UNREACHABLE_MESSAGE, `HTTP ${s}`);
+    assert.equal(e.status, s);
+  }
+  assert.equal(toHttpError(500, "").code, SERVER_UNREACHABLE, "빈 본문 500");
+  assert.equal(toHttpError(429, "Too Many Requests").code, SERVER_UNREACHABLE, "글자 본문 429");
+});
+
+test("형식이 맞는 업무 오류(JSON code)와 JSON이 아닌 4xx는 지금처럼", () => {
   const noMsg = toHttpError(404, JSON.stringify({ error: { code: "ORDER_NOT_FOUND" } }));
   assert.equal(noMsg.code, "ORDER_NOT_FOUND");
   assert.equal(noMsg.message, "요청을 처리하지 못했어요 (HTTP 404)");
-  const empty = toHttpError(500, "");
-  assert.equal(empty.message, "요청을 처리하지 못했어요 (HTTP 500)");
+  const html404 = toHttpError(404, "<html><body>Not Found</body></html>");
+  assert.equal(html404.code, "HTTP_404");
+  assert.equal(html404.message, "요청을 처리하지 못했어요 (HTTP 404)");
+  const internal = toHttpError(500, JSON.stringify({ error: { code: "INTERNAL", message: "서버 오류" } }));
+  assert.equal(internal.code, "INTERNAL", "서버가 보낸 JSON 500은 업무 오류 그대로");
+  const codeOnly = toHttpError(500, JSON.stringify({ error: { code: "INTERNAL" } }));
+  assert.equal(codeOnly.code, "INTERNAL", "코드가 있는 JSON 500은 그 코드");
+  const rate = toHttpError(429, JSON.stringify({ jsonrpc: "2.0", error: { code: -32005, message: "요청이 너무 많습니다" } }));
+  assert.equal(rate.message, "요청이 너무 많습니다", "메시지가 있는 JSON 429는 그 메시지");
 });
 
 test("fetch 자체가 실패(네트워크 끊김) → status 0 연결 문구", async () => {

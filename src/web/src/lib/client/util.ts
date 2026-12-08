@@ -44,7 +44,9 @@ export const isGatewayStatus = (status: number) => status === 502 || status === 
 
 /**
  * 오류 응답 → HttpError. 서버가 보낸 JSON 오류({error:{...}} 또는 Solana Pay의 {message, code})의 메시지만 화면에 쓴다.
- * 본문이 JSON이 아니거나(HTML 오류 쪽 등) 메시지가 없으면 본문을 쓰지 않고 상태에 맞는 문구로 바꾼다.
+ * 본문이 JSON이 아니거나(HTML 오류 쪽 등) 메시지가 없으면 본문을 쓰지 않고 상태에 맞는 문구로 바꾼다:
+ * - 게이트웨이 상태, 또는 오류 코드 없는 429·5xx(HTML 500 포함) → 연결 실패 SERVER_UNREACHABLE (ADR-018 #3)
+ * - 그 밖(코드 없는 404 같은 4xx 등) → HTTP_<상태> + 상태 문구
  */
 export function toHttpError(status: number, text: string): HttpError {
   let body: unknown = null;
@@ -56,11 +58,12 @@ export function toHttpError(status: number, text: string): HttpError {
   const b = (body !== null && typeof body === "object" ? body : {}) as ApiErrorBody;
   const details = b.error?.details ?? b.details ?? {};
   const message = b.error?.message ?? b.message;
+  const code = b.error?.code ?? b.code;
   if (typeof message === "string" && message.trim()) {
-    return new HttpError(status, b.error?.code ?? b.code ?? `HTTP_${status}`, message, details);
+    return new HttpError(status, code ?? `HTTP_${status}`, message, details);
   }
-  if (isGatewayStatus(status)) return new HttpError(status, SERVER_UNREACHABLE, UNREACHABLE_MESSAGE);
-  return new HttpError(status, b.error?.code ?? b.code ?? `HTTP_${status}`, `요청을 처리하지 못했어요 (HTTP ${status})`, details);
+  if (isGatewayStatus(status) || (!code && (status === 429 || status >= 500))) return new HttpError(status, SERVER_UNREACHABLE, UNREACHABLE_MESSAGE);
+  return new HttpError(status, code ?? `HTTP_${status}`, `요청을 처리하지 못했어요 (HTTP ${status})`, details);
 }
 
 /** 서버 API 호출. 오류는 HttpError로 던진다 (toHttpError). 요청 자체가 실패하면(네트워크 끊김) status 0의 연결 오류. */

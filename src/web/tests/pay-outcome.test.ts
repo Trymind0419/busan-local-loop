@@ -225,6 +225,43 @@ test("🔴2 데모 서명 API(/api/demo/sign)가 HTML 502를 돌려주면 POST /
   assert.deepEqual(c, txFailureCopy({ kind: "unreachable", text: UNREACHABLE_MESSAGE, code: null }));
 });
 
+test("🔴2(재검수) 시뮬레이션의 RPC HTML 429·500·502도 연결 실패 — 전송과 같은 연결 팝업 문구", async () => {
+  for (const [status, statusText] of [
+    [429, "Too Many Requests"],
+    [500, "Internal Server Error"],
+    [502, "Bad Gateway"],
+  ] as const) {
+    fetchImpl = async () => new Response(CLOUDFLARE_502, { status, statusText, headers: { "content-type": "text/html" } });
+    const { tx } = sampleTx();
+    const e = await rejection(chain.simulateUnsigned(unsignedB64(tx)));
+    assert.ok(chain.isTxFailure(e), `${status}`);
+    assert.equal(e.kind, "unreachable", `${status}`);
+    // PayView의 거절 확인(probe)은 이 TxFailure로 공통 연결 팝업을 연다
+    assert.equal(txFailureCopy(e)?.code, SERVER_UNREACHABLE, `${status}`);
+  }
+});
+
+test("🔴2(재검수) 데모 서명 API가 JSON 아닌 HTTP 429·500을 돌려줘도 같은 연결 팝업 (HTTP_429·HTTP_500 아님)", async () => {
+  for (const status of [429, 500, 503]) {
+    fetchImpl = async () => new Response(`<html><body>${status} FAKE_GATEWAY_BODY</body></html>`, { status, headers: { "content-type": "text/html" } });
+    let e: unknown;
+    try {
+      await api("/api/demo/sign", { method: "POST", json: { key: "tourist-1", transaction: "AA==" } });
+    } catch (err) {
+      e = err;
+    }
+    assert.ok(e instanceof HttpError, `${status}`);
+    assert.equal(e.code, SERVER_UNREACHABLE, `${status}`);
+    const c = payBlockCopy(e.code, e.details, "tourist", e.message);
+    assert.equal(c.code, SERVER_UNREACHABLE, `${status}`);
+    assert.equal(c.title, "서버에 잠시 연결할 수 없습니다", `${status}`);
+    assert.ok(!`${c.title}${c.facts}${c.action}`.includes("FAKE_GATEWAY_BODY"));
+  }
+  // 형식이 맞는 업무 오류는 그대로 (데모 서명 키 불일치 등 서버 JSON 500)
+  fetchImpl = async () => new Response(JSON.stringify({ error: { code: "INTERNAL", message: "서명하지 못했습니다" } }), { status: 500 });
+  await assert.rejects(api("/api/demo/sign", { method: "POST", json: {} }), (e: unknown) => e instanceof HttpError && e.code === "INTERNAL");
+});
+
 test("🔴2 회귀: POST /api/pay의 REWARD_UNAVAILABLE 문구는 그대로", () => {
   const c = payBlockCopy("REWARD_UNAVAILABLE", { vault_balance: 2000, required_ad_fee: 3000 }, "tourist");
   assert.equal(c.code, "REWARD_UNAVAILABLE");
