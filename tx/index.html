@@ -1,0 +1,644 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>결제 배분 조회</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+:root{
+  --night-0:#040B18; --night-2:#0E2440;
+  --blue:#1559B8; --blue-hi:#6AA6FF; --coral:#F0694A; --teal:#16A394;
+  --ink:#0A1424; --ink-2:#465265; --muted:#7B8698;
+  --paper:#FFFFFF; --mist:#F4F5F7; --line:#E4E8EE;
+  --ok:#0E7A4A; --bad:#C7362B;
+  --font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:var(--font);background:var(--mist);color:var(--ink);-webkit-font-smoothing:antialiased;word-break:keep-all;overflow-wrap:anywhere}
+.num{font-variant-numeric:tabular-nums}
+a{color:var(--blue)}
+:focus-visible{outline:3px solid var(--blue-hi);outline-offset:2px;border-radius:8px}
+.wrap{width:min(1120px,100% - 32px);margin:0 auto}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* 머리 */
+.band{background:radial-gradient(120% 150% at 85% -30%,#173d70 0%,#0A1A33 45%,var(--night-0) 75%);color:#fff;padding:26px 0 40px}
+.brand{display:flex;align-items:center;gap:9px;font-weight:800;font-size:15px;letter-spacing:-.02em}
+.brand svg{width:22px;height:22px}
+.brand em{font-style:normal;font-weight:600;font-size:12px;color:#9FB2CC;margin-left:4px;padding:3px 9px;border:1px solid rgba(159,178,204,.35);border-radius:999px}
+h1{margin-top:38px;font-size:clamp(32px,5vw,56px);font-weight:800;letter-spacing:-.045em;line-height:1.08}
+.sub{margin-top:14px;font-size:clamp(15px,1.4vw,18px);line-height:1.6;color:#AFC0D8;max-width:36em}
+.search{margin-top:26px;display:flex;gap:8px;max-width:780px}
+.search input{flex:1;min-width:0;height:52px;border-radius:14px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.07);color:#fff;padding:0 16px;font:500 15px var(--font)}
+.search input::placeholder{color:#7F93AF}
+.search button{flex:none;height:52px;padding:0 22px;border:0;border-radius:14px;background:#fff;color:var(--night-0);font:700 15.5px var(--font);cursor:pointer}
+.search button:hover{background:#E9F1FF}
+.note{margin-top:12px;font-size:12.5px;color:#7F93AF}
+
+/* 본문 */
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:24px;align-items:start;padding:28px 0 36px}
+@media (max-width:980px){.layout{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--paper);border-radius:22px;padding:26px;box-shadow:0 1px 0 rgba(10,20,36,.04),0 18px 40px -32px rgba(10,20,36,.35)}
+.card+.card{margin-top:16px}
+.card h3{font-size:19px;font-weight:800;letter-spacing:-.03em}
+.lead{margin-top:6px;font-size:14px;line-height:1.6;color:var(--ink-2)}
+@media (max-width:560px){.card{padding:20px;border-radius:18px}}
+
+.head-top{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.badge{font-size:12.5px;font-weight:700;padding:4px 10px;border-radius:999px}
+.badge.ok{background:#E3F4EC;color:var(--ok)}
+.badge.bad{background:#FDECEA;color:var(--bad)}
+.kind{font-size:13px;color:var(--ink-2);font-weight:600}
+.head h2{font-size:clamp(28px,3.6vw,40px);font-weight:800;letter-spacing:-.045em;margin-top:10px}
+.meta{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:14px 18px;margin-top:20px}
+.meta dt{font-size:12px;color:var(--muted)}
+.meta dd{font-size:14.5px;font-weight:600;margin-top:3px}
+.sig{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:20px;padding-top:16px;border-top:1px solid var(--line)}
+.sig code{font-family:var(--mono);font-size:12px;color:var(--muted)}
+.sig a{font-weight:700;font-size:14px;text-decoration:none;margin-left:auto}
+.sig a:hover{text-decoration:underline;text-underline-offset:3px}
+.errbox{margin-top:18px;padding:16px 18px;border-radius:14px;background:#FDF1EF;border:1px solid #F4C9C2}
+.errbox b{color:var(--bad);font-size:15px}
+.errbox p{margin-top:6px;font-size:14px;line-height:1.55;color:var(--ink-2)}
+
+/* 누가 얼마를 */
+.recv{display:grid;grid-template-columns:12px minmax(0,1fr) auto;gap:14px;align-items:center;margin-top:18px;padding:18px 20px;border-radius:16px;background:var(--mist)}
+.dot{width:12px;height:12px;border-radius:50%;background:var(--c)}
+.recv .nm{display:block;font-size:15.5px;font-weight:700;letter-spacing:-.02em}
+.recv .ds{display:block;margin-top:3px;font-size:13px;color:var(--ink-2);line-height:1.5}
+.amt{font-weight:800;letter-spacing:-.04em;white-space:nowrap}
+.recv .amt{font-size:clamp(22px,2.6vw,30px)}
+@media (max-width:560px){.recv{grid-template-columns:12px minmax(0,1fr);align-items:start}.recv .dot{margin-top:5px}.recv .amt{grid-column:2}}
+.adfee{margin-top:22px}
+.adfee-t{font-size:15px;line-height:1.6;color:var(--ink-2)}
+.adfee-t b{color:var(--ink)}
+.vault{margin-top:4px;font-size:13px;color:var(--muted)}
+.bar{display:flex;gap:3px;height:14px;margin:16px 0 14px}
+.bar i{display:block;min-width:4px}
+.bar i:first-child{border-radius:7px 0 0 7px}
+.bar i:last-child{border-radius:0 7px 7px 0}
+.bar i:only-child{border-radius:7px}
+.shares{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+@media (max-width:680px){.shares{grid-template-columns:minmax(0,1fr)}}
+.share{position:relative;border:1px solid var(--line);border-radius:16px;padding:20px 18px 18px}
+.share::before{content:"";position:absolute;left:18px;top:0;width:36px;height:4px;border-radius:0 0 4px 4px;background:var(--c)}
+.share .who{font-size:13px;font-weight:700;color:var(--ink-2)}
+.share .whom{display:block;font-size:12.5px;font-weight:500;color:var(--muted);margin-top:2px}
+.share .amt{display:block;margin-top:12px;font-size:28px}
+.share .pct{font-size:13px;font-weight:700;color:var(--c2,var(--c));margin-left:6px;letter-spacing:0}
+.share p{margin-top:10px;font-size:12.5px;line-height:1.55;color:var(--muted)}
+.plain{margin-top:16px;padding:16px 18px;border-radius:14px;background:var(--mist);font-size:14px;line-height:1.6;color:var(--ink-2)}
+
+/* 이동 순서 */
+.flow{list-style:none;margin-top:10px}
+.flow li{display:grid;grid-template-columns:26px minmax(0,1fr) auto;gap:12px;align-items:center;padding:14px 0;border-top:1px solid var(--line)}
+.flow li:first-child{border-top:0}
+.flow .n{width:24px;height:24px;border-radius:50%;background:var(--night-2);color:#fff;font-size:12px;font-weight:700;display:grid;place-items:center}
+.flow .path{font-size:14.5px;font-weight:600;line-height:1.45}
+.flow .arr{color:var(--muted);margin:0 6px;font-weight:500}
+.flow .by{display:block;font-size:12px;color:var(--muted);margin-top:3px;font-weight:500}
+.flow .amt{font-size:16px}
+
+/* 잔액 표 */
+.tablewrap{overflow-x:auto;margin-top:10px}
+table{width:100%;border-collapse:collapse;font-size:13.5px;min-width:600px}
+th{text-align:left;font-size:12px;color:var(--muted);font-weight:600;padding:8px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:11px 8px;border-bottom:1px solid #EEF1F5;vertical-align:top}
+tr:last-child td{border-bottom:0}
+.r{text-align:right}
+td b{font-weight:700}
+td small{display:block;color:var(--muted);font-size:12px;margin-top:2px}
+.plus{color:var(--ok);font-weight:700}
+.minus{color:var(--bad);font-weight:700}
+.zero{color:var(--muted)}
+.addr{font-family:var(--mono);font-size:12px;color:var(--muted);text-decoration:none}
+.addr:hover{color:var(--blue);text-decoration:underline}
+
+details.card summary{cursor:pointer;font-size:15px;font-weight:700;list-style-position:inside}
+details.card pre{margin-top:14px;padding:14px;border-radius:12px;background:var(--night-0);color:#C9D6EA;font:12px/1.6 var(--mono);white-space:pre-wrap;word-break:break-all;max-height:360px;overflow:auto}
+
+.state{text-align:left}
+.state b{font-size:17px}
+.state p{margin-top:8px;font-size:14px;line-height:1.6;color:var(--ink-2)}
+.skel{height:14px;border-radius:7px;background:linear-gradient(90deg,#EEF1F5 0%,#F7F8FA 50%,#EEF1F5 100%);background-size:200% 100%;animation:sh 1.2s linear infinite;margin-top:12px}
+@keyframes sh{to{background-position:-200% 0}}
+
+/* 최근 거래 */
+.recent{background:var(--paper);border-radius:22px;padding:18px 14px 14px;position:sticky;top:16px;box-shadow:0 18px 40px -32px rgba(10,20,36,.35)}
+@media (max-width:980px){.recent{position:static}}
+.recent-head{display:flex;justify-content:space-between;align-items:center;padding:0 8px 8px}
+.recent h2{font-size:16px;font-weight:800;letter-spacing:-.02em}
+.linkbtn{border:0;background:none;color:var(--blue);font:600 13px var(--font);cursor:pointer;padding:4px}
+.recent-sub{padding:0 8px 6px;font-size:12px;color:var(--muted);line-height:1.5}
+#rlist{list-style:none}
+#rlist button{width:100%;text-align:left;display:grid;grid-template-columns:8px minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 8px;border:0;background:none;border-radius:12px;font:inherit;color:inherit;cursor:pointer}
+#rlist button:hover{background:var(--mist)}
+#rlist button[aria-current="true"]{background:#EAF1FC}
+.rdot{width:8px;height:8px;border-radius:50%;background:#C5CCD6}
+.rdot.ok{background:var(--ok)}
+.rdot.bad{background:var(--bad)}
+.rk{display:block;font-size:13.5px;font-weight:700}
+.rt{display:block;font-size:11.5px;color:var(--muted);margin-top:1px}
+.ra{font-size:13.5px;font-weight:700;white-space:nowrap}
+#more{display:block;margin:6px auto 0}
+
+footer{padding:0 0 48px}
+footer p{font-size:12.5px;line-height:1.7;color:var(--muted);max-width:62em}
+@media (prefers-reduced-motion:reduce){.skel{animation:none}}
+</style>
+</head>
+<body>
+
+<header class="band">
+  <div class="wrap">
+    <div class="brand"><svg viewBox="0 0 100 100" aria-hidden="true"><use href="#sym"/></svg>로컬 루프<em>devnet 거래 조회</em></div>
+    <h1>이 결제에서<br>누가 얼마를 받았나</h1>
+    <p class="sub">솔라나 devnet에 남은 거래 기록을 직접 읽어 옵니다. 솔라나 탐색기가 보여 주는 것과 같은 기록입니다.</p>
+    <form class="search" id="f" autocomplete="off">
+      <label class="sr" for="q">거래 서명 또는 탐색기 주소</label>
+      <input id="q" name="q" spellcheck="false" placeholder="거래 서명이나 탐색기 주소를 붙여 넣으세요">
+      <button type="submit">조회</button>
+    </form>
+    <p class="note">결제 토큰은 1토큰을 1원으로 표시하는 테스트 토큰입니다. 실제 돈이 아닙니다.</p>
+  </div>
+</header>
+
+<div class="wrap layout">
+  <main id="out" aria-live="polite"></main>
+  <aside class="recent" aria-labelledby="rh">
+    <div class="recent-head"><h2 id="rh">최근 거래</h2><button class="linkbtn" id="reload" type="button">새로고침</button></div>
+    <p class="recent-sub">로컬 루프 프로그램에 기록된 거래입니다. 누르면 왼쪽에 펼쳐집니다.</p>
+    <ol id="rlist"></ol>
+    <button class="linkbtn" id="more" type="button" hidden>더 보기</button>
+  </aside>
+</div>
+
+<footer class="wrap">
+  <p>이 페이지는 솔라나 devnet 공개 RPC에서 거래를 직접 읽습니다. 계정 이름은 데모 시드 기준이고, 처음 보는 지갑은 주소로 표시합니다. 광안리 파도 카페와 광안리 등대 소품샵은 시연용 가상 가게입니다.</p>
+</footer>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <clipPath id="sym-clip"><circle cx="50" cy="50" r="46"/></clipPath>
+    <g id="sym" clip-path="url(#sym-clip)">
+      <path fill="#F0694A" d="M-4 39.75C8.67 34.42 21.33 34.42 34 39.75S59.33 45.08 72 39.75S97.33 34.42 110 39.75L110 -10L-4 -10Z"/>
+      <path fill="#16A394" d="M-4 44.25C8.67 38.92 21.33 38.92 34 44.25S59.33 49.58 72 44.25S97.33 38.92 110 44.25L110 56.75C97.33 51.42 84.67 51.42 72 56.75S46.67 62.08 34 56.75S8.67 51.42 -4 56.75Z"/>
+      <path fill="#1559B8" d="M-4 61.25C8.67 55.92 21.33 55.92 34 61.25S59.33 66.58 72 61.25S97.33 55.92 110 61.25L110 110L-4 110Z"/>
+    </g>
+  </defs>
+</svg>
+
+<script>
+(function(){
+'use strict';
+
+/* ---------- 고정값: 데모 배포(src/shared/deployments/devnet.json)와 IDL(src/shared/idl/ad_vault.json) 기준 ---------- */
+var PROGRAM_ID='AM1eBKjrPemS5bfFmHWBaRe7NrUxZVbAQn4rfJSW4YzA';
+var DEFAULT_TX='2MHaCfvetbF7mrPB7k8HmJzUo3CPQnUEhxMycGDccF5fBaKrYYpR6vTR8FNzHK5ypbztDEFW6LxSD9PWGVN79Py3';
+var params=new URLSearchParams(location.search);
+var RPC=params.get('rpc')||'https://api.devnet.solana.com';
+var EXP='https://explorer.solana.com', CL='?cluster=devnet';
+
+var NAMES={
+  'BMBXJWpJEsxQXHHJiKcPSUHjcbwfRZZLK1Gb2oGfJxuz':'플랫폼 운영 키',
+  '57kErMXJ2jdeS1JQzNKhHyDVygk9HDDi6YkWKHbjm7tQ':'광안리 로컬 가이드',
+  '4NaAzAobwd7VegCLY4RxGPavAk1ViHPLWcNv83hkypMo':'광안리 파도 카페',
+  'EEZVsuJh5vQyKH547uGt6C5CFjG1oVJsYz2buKBKW4GU':'광안리 등대 소품샵',
+  '47qP69WWuK4Bd393VHp3m9VKHeHKRrvgMWiz5V1dcif5':'관광객 1',
+  'PUP61b8ewvrRgepUuYhLYB3eR3rMuGibH9jLN8FEjfc':'관광객 2'
+};
+var ESCROW_CREATOR={'CmjreJJqnsvL6QyQ5meTnkP2HMpxgUJ16Gz7tsRf85DJ':'57kErMXJ2jdeS1JQzNKhHyDVygk9HDDi6YkWKHbjm7tQ'};
+var CREATOR_ESCROW_DISC=[78,48,183,4,145,47,197,108];
+
+/* 명령별 계정 순서 (IDL 순서 그대로) */
+var IX={
+  pay:{disc:[119,18,216,65,192,117,122,220],label:'결제',acc:[
+    ['tourist','관광객 지갑'],['platform_signer','플랫폼 운영 키'],['config','설정 계정'],['merchant','가게 지갑'],
+    ['merchant_vault','가게 금고 장부'],['vault_token','가게 광고비 금고'],['tourist_token','관광객 토큰 계좌'],
+    ['merchant_receive_token','가게 수령 계좌'],['payment_mint','결제 토큰'],['creator_escrow','제작자 정산 장부'],
+    ['creator_token','제작자 보관 계정'],['point_reserve_token','포인트 적립금'],['platform_token','플랫폼 계좌'],
+    ['tourist_points','관광객 포인트 장부'],['visit_record','방문 기록'],['order_record','주문 기록'],
+    ['token_program','토큰 프로그램'],['system_program','시스템 프로그램']]},
+  deposit:{disc:[242,35,198,137,82,225,242,182],label:'금고 입금',acc:[
+    ['merchant','가게 지갑'],['config','설정 계정'],['merchant_vault','가게 금고 장부'],['vault_token','가게 광고비 금고'],
+    ['merchant_token','가게 토큰 계좌'],['payment_mint','결제 토큰'],['token_program','토큰 프로그램'],['system_program','시스템 프로그램']]},
+  withdraw:{disc:[183,18,70,156,148,109,161,34],label:'금고 인출',acc:[
+    ['merchant','가게 지갑 자리'],['merchant_vault','가게 금고 장부'],['vault_token','가게 광고비 금고'],
+    ['merchant_receive_token','가게 수령 계좌'],['payment_mint','결제 토큰'],['config','설정 계정'],['token_program','토큰 프로그램']]},
+  register_creator:{disc:[85,3,194,210,164,140,160,195],label:'제작자 등록',acc:[
+    ['authority','플랫폼 운영 키'],['config','설정 계정'],['creator','제작자 지갑'],['creator_escrow','제작자 정산 장부'],
+    ['creator_token','제작자 보관 계정'],['payment_mint','결제 토큰'],['token_program','토큰 프로그램'],['system_program','시스템 프로그램']]},
+  init_config:{disc:[23,235,115,232,168,96,1,231],label:'초기 설정',acc:[
+    ['authority','플랫폼 운영 키'],['config','설정 계정'],['payment_mint','결제 토큰'],['platform_token','플랫폼 계좌'],
+    ['point_reserve_token','포인트 적립금'],['token_program','토큰 프로그램'],['system_program','시스템 프로그램']]}
+};
+/* 계정이 누구 몫인지 */
+var OWNER_OF={tourist_token:'tourist',merchant_receive_token:'merchant',vault_token:'merchant',merchant_vault:'merchant',
+  merchant_token:'merchant',creator_token:'creator',creator_escrow:'creator',platform_token:'platform',
+  tourist_points:'tourist',visit_record:'tourist'};
+var WALLET_ROLES={tourist:1,merchant:1,creator:1,platform_signer:1,authority:1};
+var ERRORS={6000:'금액이 0입니다',6001:'만료된 주문입니다',6002:'금고 잔액이 필요 광고비보다 적습니다 (광고 예산 부족)',
+  6003:'보상 플래그 조합이 올바르지 않습니다',6004:'가게 본인 결제 또는 제작자 본인 보상 결제는 허용되지 않습니다',
+  6005:'공동 서명자가 플랫폼 운영 키가 아닙니다',6006:'권한이 없습니다',6007:'금고 잔액보다 큰 인출입니다',
+  6008:'비율 설정이 올바르지 않습니다',6009:'산술 오버플로'};
+
+/* ---------- 도구 ---------- */
+var B58='123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
+function b58decode(s){
+  var zeros=0;while(zeros<s.length&&s[zeros]==='1')zeros++;
+  var bytes=[];
+  for(var i=zeros;i<s.length;i++){
+    var v=B58.indexOf(s[i]);if(v<0)throw new Error('base58 아님');
+    var carry=v;
+    for(var j=0;j<bytes.length;j++){carry+=bytes[j]*58;bytes[j]=carry&255;carry>>=8;}
+    while(carry>0){bytes.push(carry&255);carry>>=8;}
+  }
+  var out=new Uint8Array(zeros+bytes.length);
+  for(var k=0;k<bytes.length;k++)out[zeros+k]=bytes[bytes.length-1-k];
+  return out;
+}
+function b58encode(u8){
+  var zeros=0;while(zeros<u8.length&&u8[zeros]===0)zeros++;
+  var d=[];
+  for(var i=zeros;i<u8.length;i++){
+    var carry=u8[i];
+    for(var j=0;j<d.length;j++){carry+=d[j]*256;d[j]=carry%58;carry=Math.floor(carry/58);}
+    while(carry>0){d.push(carry%58);carry=Math.floor(carry/58);}
+  }
+  var s='1'.repeat(zeros);for(var k=d.length-1;k>=0;k--)s+=B58[d[k]];return s;
+}
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+function short(a){a=String(a||'');return a.length>12?a.slice(0,4)+'…'+a.slice(-4):a;}
+function nameOf(a){return NAMES[a]||short(a);}
+function num(n){return Number(n).toLocaleString('ko-KR',{maximumFractionDigits:6});}
+function signed(n){return (n>0?'+':n<0?'−':'')+num(Math.abs(n));}
+function sleep(ms){return new Promise(function(r){setTimeout(r,ms);});}
+function fmtFull(t){return t?new Date(t*1000).toLocaleString('ko-KR',{timeZone:'Asia/Seoul',year:'numeric',month:'long',day:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}):'-';}
+function fmtShort(t){return t?new Date(t*1000).toLocaleString('ko-KR',{timeZone:'Asia/Seoul',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false}):'-';}
+function addrLink(a){return '<a class="addr" href="'+EXP+'/address/'+esc(a)+CL+'" target="_blank" rel="noopener" title="'+esc(a)+'">'+esc(short(a))+'</a>';}
+function round(x,d){var p=Math.pow(10,d||0);return Math.round(x*p)/p;}
+function pct(part,whole){return whole?round(part/whole*100,1):0;}
+
+/* ---------- RPC ---------- */
+var rpcId=0;
+function rpc(method,params){
+  var attempt=0;
+  function go(){
+    return fetch(RPC,{method:'POST',headers:{'content-type':'application/json'},
+      body:JSON.stringify({jsonrpc:'2.0',id:++rpcId,method:method,params:params})})
+    .then(function(res){
+      if(res.status===429)throw {retry:true};
+      return res.json();
+    })
+    .then(function(j){
+      if(j.error){
+        if(j.error.code===429||/rate|too many/i.test(j.error.message||''))throw {retry:true};
+        throw new Error(j.error.message||'RPC 오류');
+      }
+      return j.result;
+    })
+    .catch(function(e){
+      attempt++;
+      if((e&&e.retry)||e instanceof TypeError){
+        if(attempt<6)return sleep(1000*attempt).then(go);
+        throw new Error(e&&e.retry?'devnet RPC가 요청이 많다며 잠시 막았습니다. 조금 뒤 다시 시도해 주세요.':'devnet RPC에 연결하지 못했습니다. 인터넷 연결을 확인해 주세요.');
+      }
+      throw e;
+    });
+  }
+  return go();
+}
+var txCache=new Map();
+function getTx(sig){
+  if(!txCache.has(sig)){
+    txCache.set(sig,rpc('getTransaction',[sig,{encoding:'jsonParsed',maxSupportedTransactionVersion:0,commitment:'confirmed'}])
+      .then(function(r){if(!r)txCache.delete(sig);return r;},function(e){txCache.delete(sig);throw e;}));
+  }
+  return txCache.get(sig);
+}
+var creatorCache=new Map();
+function creatorOf(escrow){
+  if(!escrow)return Promise.resolve(null);
+  if(ESCROW_CREATOR[escrow])return Promise.resolve(ESCROW_CREATOR[escrow]);
+  if(!creatorCache.has(escrow)){
+    creatorCache.set(escrow,rpc('getAccountInfo',[escrow,{encoding:'base64'}]).then(function(r){
+      if(!r||!r.value)return null;
+      var raw=atob(r.value.data[0]),u=new Uint8Array(raw.length);
+      for(var i=0;i<raw.length;i++)u[i]=raw.charCodeAt(i);
+      if(u.length<40||!CREATOR_ESCROW_DISC.every(function(b,i){return u[i]===b;}))return null;
+      return b58encode(u.slice(8,40));
+    }).catch(function(){return null;}));
+  }
+  return creatorCache.get(escrow);
+}
+
+/* ---------- 해석 ---------- */
+function decodeArgs(name,d){
+  try{
+    var v=new DataView(d.buffer,d.byteOffset,d.byteLength);
+    if(name==='pay')return {orderId:v.getBigUint64(8,true).toString(),amountRaw:Number(v.getBigUint64(16,true)),
+      expiresAt:Number(v.getBigInt64(24,true)),onCourse:d[32]===1,expectReward:d[33]===1};
+    if(name==='deposit'||name==='withdraw')return {amountRaw:Number(v.getBigUint64(8,true))};
+    if(name==='init_config')return {adFeeBps:v.getUint16(8,true),creatorBps:v.getUint16(10,true),pointBps:v.getUint16(12,true)};
+  }catch(e){}
+  return {};
+}
+function errInfo(err,logs){
+  if(!err)return null;
+  var code=null,text=null,ie=err.InstructionError;
+  if(ie){
+    var c=ie[1];
+    if(c&&typeof c==='object'&&'Custom' in c){code=c.Custom;text=ERRORS[code]||null;}
+    else text=typeof c==='string'?c:JSON.stringify(c);
+  }
+  if(!text||(code!==null&&!ERRORS[code])){
+    for(var i=0;i<(logs||[]).length;i++){var m=logs[i].match(/Error Message: (.+?)\.?$/);if(m){text=m[1];break;}}
+  }
+  return {code:code,text:text||JSON.stringify(err)};
+}
+function analyze(sig,tx){
+  var msg=tx.transaction.message,meta=tx.meta||{};
+  var keys=msg.accountKeys.map(function(k){return typeof k==='string'?k:k.pubkey;});
+  var signers=msg.accountKeys.filter(function(k){return k.signer;}).map(function(k){return k.pubkey;});
+  var ixs=msg.instructions||[];
+  var idx=-1;for(var i=0;i<ixs.length;i++){if(ixs[i].programId===PROGRAM_ID){idx=i;break;}}
+  var A={sig:sig,tx:tx,meta:meta,keys:keys,signers:signers,idx:idx,name:null,args:{},acc:{},role:{},people:{},
+    err:errInfo(meta.err,meta.logMessages)};
+  var bals=(meta.preTokenBalances||[]).concat(meta.postTokenBalances||[]);
+  A.decimals=bals.length?bals[0].uiTokenAmount.decimals:0;
+  if(idx>=0){
+    var ix=ixs[idx],data;
+    try{data=b58decode(ix.data||'');}catch(e){data=new Uint8Array(0);}
+    Object.keys(IX).some(function(n){
+      if(IX[n].disc.every(function(b,j){return data[j]===b;})){A.name=n;return true;}
+      return false;
+    });
+    if(A.name){
+      A.args=decodeArgs(A.name,data);
+      if(A.args.amountRaw!=null)A.args.amount=A.args.amountRaw/Math.pow(10,A.decimals);
+      IX[A.name].acc.forEach(function(p,j){
+        var a=(ix.accounts||[])[j];if(!a)return;
+        A.acc[p[0]]=a;if(!A.role[a])A.role[a]={key:p[0],label:p[1]};
+      });
+    }
+  }
+  /* 토큰 이동 (최상위 + 안쪽 명령) */
+  A.transfers=[];
+  function take(i){
+    var p=i&&i.parsed;
+    if(!p||typeof p!=='object'||!/^spl-token/.test(i.program||''))return;
+    if(p.type!=='transferChecked'&&p.type!=='transfer')return;
+    var info=p.info||{};
+    var amt=info.tokenAmount?Number(info.tokenAmount.uiAmountString):Number(info.amount)/Math.pow(10,A.decimals);
+    A.transfers.push({from:info.source,to:info.destination,auth:info.authority||info.multisigAuthority||'',amount:amt});
+  }
+  ixs.forEach(take);
+  (meta.innerInstructions||[]).forEach(function(g){(g.instructions||[]).forEach(take);});
+  /* 잔액 변화 */
+  var pre=new Map(),post=new Map();
+  (meta.preTokenBalances||[]).forEach(function(b){pre.set(b.accountIndex,b);});
+  (meta.postTokenBalances||[]).forEach(function(b){post.set(b.accountIndex,b);});
+  var idxs=Array.from(new Set(Array.from(pre.keys()).concat(Array.from(post.keys())))).sort(function(a,b){return a-b;});
+  function val(x){return x?Number(x.uiTokenAmount.uiAmountString||0):0;}
+  A.balances=idxs.map(function(i){
+    var a=pre.get(i),b=post.get(i);
+    return {addr:keys[i],owner:(b||a).owner,before:val(a),after:val(b),delta:round(val(b)-val(a),A.decimals)};
+  });
+  /* 수수료를 낸 쪽 */
+  A.feePayer=keys[0];
+  A.solSpent=(meta.preBalances&&meta.postBalances)?(meta.preBalances[0]-meta.postBalances[0])/1e9:null;
+  A.fee=meta.fee!=null?meta.fee/1e9:null;
+  return A;
+}
+function resolvePeople(A){
+  var P=A.people,acc=A.acc;
+  if(A.name==='pay'){P.tourist=acc.tourist;P.merchant=acc.merchant;P.platform=acc.platform_signer;}
+  else if(A.name==='deposit'||A.name==='withdraw'){P.merchant=acc.merchant;}
+  else if(A.name==='register_creator'){P.platform=acc.authority;P.creator=acc.creator;}
+  else if(A.name==='init_config'){P.platform=acc.authority;}
+  if(acc.creator_escrow&&!P.creator){
+    return creatorOf(acc.creator_escrow).then(function(c){P.creator=c;return A;});
+  }
+  return Promise.resolve(A);
+}
+/* 계정 하나를 사람이 읽는 이름으로 */
+function labelOf(A,addr){
+  var r=A.role[addr];
+  if(!r)return {title:NAMES[addr]||short(addr),sub:''};
+  if(WALLET_ROLES[r.key])return {title:nameOf(addr),sub:r.label};
+  if(r.key==='point_reserve_token')return {title:'포인트 적립금',sub:'관광객 포인트 재원 (공용)'};
+  if(r.key==='platform_token')return {title:'플랫폼 계좌',sub:'로컬 루프'};
+  var ok=OWNER_OF[r.key],who=ok&&A.people[ok];
+  return {title:r.label,sub:who?nameOf(who):''};
+}
+function oneLine(A,addr){
+  var r=A.role[addr],l=labelOf(A,addr);
+  if(!r||!l.sub||WALLET_ROLES[r.key]||r.key==='point_reserve_token'||r.key==='platform_token')return l.title;
+  return l.sub+' '+l.title.replace(/^(가게|관광객|제작자) /,'');
+}
+function signerText(A,auth){
+  if(!auth)return '';
+  if(auth===A.acc.merchant_vault)return '금고가 서명 (프로그램만 쓸 수 있는 권한)';
+  return nameOf(auth)+' 서명';
+}
+
+/* ---------- 화면 ---------- */
+function headCard(A){
+  var label=A.name?IX[A.name].label:(A.idx>=0?'로컬 루프 프로그램 거래':'다른 프로그램 거래');
+  var a=A.args,title=label;
+  if(A.name==='pay')title='결제 '+num(a.amount)+'원';
+  else if((A.name==='deposit'||A.name==='withdraw')&&a.amount!=null)title=label+' '+num(a.amount)+'원';
+  var rows=[['시각',fmtFull(A.tx.blockTime)]];
+  if(A.name==='pay'){
+    rows.push(['가게',nameOf(A.people.merchant)],['관광객',nameOf(A.people.tourist)],['주문 번호',a.orderId],
+      ['코스 결제',a.onCourse?'예':'아니오'],['광고비 보상',a.expectReward?'있음':'없음']);
+    if(A.people.creator)rows.push(['코스 제작자',nameOf(A.people.creator)]);
+  }else if(A.name==='deposit'||A.name==='withdraw'){
+    rows.push([A.name==='withdraw'?'인출을 요청한 지갑':'가게',nameOf(A.people.merchant)]);
+  }else if(A.name==='init_config'&&a.adFeeBps!=null){
+    rows.push(['광고비 비율',(a.adFeeBps/100)+'%'],['제작자 몫',(a.creatorBps/100)+'%'],['포인트 몫',(a.pointBps/100)+'%']);
+  }
+  rows.push(['서명',A.signers.map(nameOf).join(', ')]);
+  if(A.solSpent!=null)rows.push(['낸 SOL',round(A.solSpent,6)+' SOL · '+nameOf(A.feePayer)]);
+  var h='<section class="card head"><div class="head-top">'+
+    (A.err?'<span class="badge bad">실패</span>':'<span class="badge ok">성공</span>')+
+    '<span class="kind">'+esc(label)+'</span></div><h2 class="num">'+esc(title)+'</h2>';
+  if(A.err){
+    h+='<div class="errbox"><b>거절됨'+(A.err.code!=null?' · 오류 '+esc(A.err.code):'')+'</b><p>'+esc(A.err.text)+
+      '</p><p>거래 전체가 취소되어 토큰은 하나도 움직이지 않았습니다. 네트워크 수수료만 빠졌습니다.</p></div>';
+  }
+  h+='<dl class="meta">'+rows.map(function(r){return '<div><dt>'+esc(r[0])+'</dt><dd class="num">'+esc(r[1])+'</dd></div>';}).join('')+'</dl>';
+  h+='<div class="sig"><code title="'+esc(A.sig)+'">'+esc(A.sig.slice(0,20))+'…'+esc(A.sig.slice(-8))+'</code>'+
+    '<a href="'+EXP+'/tx/'+esc(A.sig)+CL+'" target="_blank" rel="noopener">솔라나 탐색기에서 보기 ↗</a></div></section>';
+  return h;
+}
+function shareCard(color,who,whom,amt,p,text){
+  return '<div class="share" style="--c:'+color+'"><span class="who">'+esc(who)+'</span><span class="whom">'+esc(whom)+'</span>'+
+    '<span class="amt num">'+num(amt)+'원<span class="pct">'+p+'%</span></span><p>'+esc(text)+'</p></div>';
+}
+function payCard(A){
+  if(A.err)return '';
+  var P=A.people,amount=A.args.amount;
+  function sumTo(k){return A.transfers.filter(function(t){return (A.role[t.to]||{}).key===k;}).reduce(function(s,t){return s+t.amount;},0);}
+  var adFee=A.transfers.filter(function(t){return (A.role[t.from]||{}).key==='vault_token';}).reduce(function(s,t){return s+t.amount;},0);
+  var got=sumTo('merchant_receive_token'),cr=sumTo('creator_token'),pt=sumTo('point_reserve_token'),pf=sumTo('platform_token');
+  var mName=nameOf(P.merchant),tName=nameOf(P.tourist),cName=P.creator?nameOf(P.creator):'코스 제작자';
+  var h='<section class="card"><h3>누가 얼마를 받았나</h3>';
+  h+='<div class="recv"><span class="dot" style="--c:var(--night-2)"></span><div><span class="nm">가게 · '+esc(mName)+'</span>'+
+    '<span class="ds">'+esc(tName)+'의 결제액이 가게 수령 계좌로 '+(got===amount?'전액 ':'')+'바로 들어갔습니다.</span></div>'+
+    '<span class="amt num">+'+num(got)+'원</span></div>';
+  if(adFee>0){
+    var v=A.balances.filter(function(b){return b.addr===A.acc.vault_token;})[0];
+    h+='<div class="adfee"><p class="adfee-t">광고비 <b class="num">'+num(adFee)+'원</b>(결제액의 '+pct(adFee,amount)+
+      '%)은 가게가 미리 맡겨 둔 광고비 금고에서 나와, 같은 거래 안에서 셋으로 나뉘었습니다.</p>';
+    if(v)h+='<p class="vault num">'+esc(mName)+' 광고비 금고 '+num(v.before)+'원 → '+num(v.after)+'원</p>';
+    h+='<div class="bar" role="img" aria-label="광고비 '+num(adFee)+'원 중 코스 제작자 '+num(cr)+'원, 관광객 포인트 '+num(pt)+'원, 플랫폼 '+num(pf)+'원">'+
+      (cr>0?'<i style="flex:'+cr+';background:var(--coral)"></i>':'')+
+      (pt>0?'<i style="flex:'+pt+';background:var(--teal)"></i>':'')+
+      (pf>0?'<i style="flex:'+pf+';background:var(--blue)"></i>':'')+'</div>';
+    h+='<div class="shares">'+
+      shareCard('var(--coral)','코스 제작자',cName,cr,pct(cr,adFee),'제작자 보관 계정으로 들어갔습니다. 이 제작자 몫으로 쌓이며, 데모에는 아직 꺼내는 기능이 없습니다.')+
+      shareCard('var(--teal)','관광객 포인트',tName,pt,pct(pt,adFee),'포인트 적립금 계정으로 들어가고, '+tName+'에게는 포인트로 기록됩니다.')+
+      shareCard('var(--blue)','플랫폼','로컬 루프',pf,pct(pf,adFee),'플랫폼 계좌로 바로 들어갔습니다.')+
+      '</div></div>';
+  }else{
+    h+='<p class="plain">이 결제는 광고비 없이 처리됐습니다 (광고비 보상: 없음). 코스를 고르지 않은 결제이거나, 가게 금고 예산이 모자라 보상 없이 결제한 경우입니다. 그래서 금고에서 나간 돈이 없습니다.</p>';
+  }
+  return h+'</section>';
+}
+function flowCard(A){
+  if(A.err||!A.transfers.length)return '';
+  var h='<section class="card"><h3>토큰이 움직인 순서</h3><p class="lead">아래 이동이 거래 하나 안에서 함께 일어났습니다. 하나라도 실패하면 전부 취소됩니다.</p><ol class="flow">';
+  A.transfers.forEach(function(t,i){
+    h+='<li><span class="n">'+(i+1)+'</span><div><span class="path">'+esc(oneLine(A,t.from))+'<span class="arr">→</span>'+esc(oneLine(A,t.to))+'</span>'+
+      '<span class="by">'+esc(signerText(A,t.auth))+'</span></div><span class="amt num">'+num(t.amount)+'원</span></li>';
+  });
+  return h+'</ol></section>';
+}
+function balanceCard(A){
+  if(!A.balances.length)return '';
+  var h='<section class="card"><h3>계정별 잔액 변화</h3><p class="lead">거래 직전과 직후의 결제 토큰 잔액입니다. 탐색기의 Token Balances와 같은 값입니다.</p>'+
+    '<div class="tablewrap"><table><thead><tr><th>계정</th><th>주소</th><th class="r">거래 전</th><th class="r">거래 후</th><th class="r">변화</th></tr></thead><tbody>';
+  A.balances.forEach(function(b){
+    var l=labelOf(A,b.addr),cls=b.delta>0?'plus':b.delta<0?'minus':'zero';
+    h+='<tr><td><b>'+esc(l.title)+'</b>'+(l.sub?'<small>'+esc(l.sub)+'</small>':'')+'</td><td>'+addrLink(b.addr)+'</td>'+
+      '<td class="r num">'+num(b.before)+'</td><td class="r num">'+num(b.after)+'</td><td class="r num '+cls+'">'+signed(b.delta)+'</td></tr>';
+  });
+  return h+'</tbody></table></div></section>';
+}
+function logsCard(A){
+  var logs=A.meta.logMessages||[];if(!logs.length)return '';
+  return '<details class="card"><summary>프로그램 로그 ('+logs.length+'줄)</summary><pre>'+esc(logs.join('\n'))+'</pre></details>';
+}
+function render(A){
+  var h=headCard(A);
+  if(A.idx<0)h+='<section class="card"><p class="lead">로컬 루프 프로그램을 부르지 않은 거래입니다. 토큰 잔액 변화만 보여 줍니다.</p></section>';
+  if(A.name==='pay')h+=payCard(A);
+  h+=flowCard(A)+balanceCard(A)+logsCard(A);
+  return h;
+}
+function stateHTML(title,text){return '<section class="card state"><b>'+esc(title)+'</b><p>'+esc(text)+'</p></section>';}
+function loadingHTML(){return '<section class="card state" aria-busy="true"><b>devnet에서 거래를 읽는 중…</b><div class="skel" style="width:70%"></div><div class="skel" style="width:90%"></div><div class="skel" style="width:55%"></div></section>';}
+
+/* ---------- 조회 ---------- */
+var out=document.getElementById('out'),q=document.getElementById('q'),current=null,seq=0;
+function parseSig(s){
+  s=String(s||'').trim();
+  var m=s.match(/\/tx\/([1-9A-HJ-NP-Za-km-z]{64,90})/);if(m)s=m[1];
+  return /^[1-9A-HJ-NP-Za-km-z]{64,90}$/.test(s)?s:null;
+}
+function clusterWarning(raw){
+  var m=String(raw||'').match(/[?&]cluster=([a-z-]+)/i);
+  if(/explorer\.solana\.com/.test(raw||'')&&(!m||m[1].toLowerCase()!=='devnet'))return '붙여 넣은 탐색기 주소가 devnet이 아닙니다. 이 페이지는 devnet에서만 찾습니다.';
+  return '';
+}
+function lookup(sig,raw){
+  var my=++seq;current=sig;markCurrent();q.value=sig;
+  var u=new URL(location.href);u.searchParams.set('tx',sig);history.replaceState(null,'',u);
+  out.innerHTML=loadingHTML();
+  var warn=clusterWarning(raw);
+  getTx(sig).then(function(tx){
+    if(my!==seq)return;
+    if(!tx){out.innerHTML=stateHTML('이 서명의 거래를 devnet에서 찾지 못했습니다',(warn?warn+' ':'')+'메인넷이나 로컬 네트워크의 거래이거나, 아직 확정되지 않았을 수 있습니다. 잠시 뒤 다시 조회해 보세요.');return;}
+    var A=analyze(sig,tx);
+    var row=rlist.querySelector('button[data-sig="'+sig+'"]');if(row)fillRow(row,A);
+    return resolvePeople(A).then(function(){if(my===seq)out.innerHTML=render(A);});
+  }).catch(function(e){
+    if(my===seq)out.innerHTML=stateHTML('거래를 불러오지 못했습니다',e&&e.message?e.message:String(e));
+  });
+}
+document.getElementById('f').addEventListener('submit',function(e){
+  e.preventDefault();
+  var raw=q.value,sig=parseSig(raw);
+  if(!sig){out.innerHTML=stateHTML('거래 서명을 알아보지 못했습니다','솔라나 거래 서명(87~88자) 또는 explorer.solana.com/tx/… 주소를 붙여 넣어 주세요.');return;}
+  lookup(sig,raw);
+});
+
+/* ---------- 최근 거래 ---------- */
+var rlist=document.getElementById('rlist'),more=document.getElementById('more'),lastSig=null;
+function markCurrent(){
+  Array.prototype.forEach.call(rlist.querySelectorAll('button'),function(b){b.setAttribute('aria-current',b.dataset.sig===current?'true':'false');});
+}
+function fillRow(b,A){
+  var sm=rowSummary(A),bt=Number(b.dataset.bt)||A.tx.blockTime;
+  b.querySelector('.rdot').className='rdot '+(A.err?'bad':'ok');
+  b.querySelector('.rk').textContent=sm.name+(A.err?' · 실패':'');
+  b.querySelector('.rt').textContent=fmtShort(bt)+(sm.sub?' · '+sm.sub:'');
+  b.querySelector('.ra').textContent=sm.amt;
+}
+function failRow(b){
+  b.querySelector('.rk').textContent='불러오지 못함';
+  b.querySelector('.rt').textContent=fmtShort(Number(b.dataset.bt))+' · 눌러서 다시 시도';
+}
+function rowSummary(A){
+  var name=A.name?IX[A.name].label:'기타',amt='',sub='';
+  if(A.name==='pay'){amt=num(A.args.amount)+'원';sub=nameOf(A.acc.merchant)+' · '+nameOf(A.acc.tourist);}
+  else if(A.args.amount!=null){amt=num(A.args.amount)+'원';sub=nameOf(A.acc.merchant);}
+  return {name:name,amt:amt,sub:sub};
+}
+function pool(items,n,fn){
+  var i=0;
+  function worker(){if(i>=items.length)return Promise.resolve();var k=i++;return Promise.resolve(fn(items[k])).catch(function(){}).then(worker);}
+  var ws=[];for(var w=0;w<Math.min(n,items.length);w++)ws.push(worker());
+  return Promise.all(ws);
+}
+function loadRecent(reset){
+  if(reset){rlist.innerHTML='';lastSig=null;}
+  more.hidden=true;
+  var opts={limit:12};if(lastSig)opts.before=lastSig;
+  return rpc('getSignaturesForAddress',[PROGRAM_ID,opts]).then(function(list){
+    if(!list.length&&!rlist.children.length){rlist.innerHTML='<li class="recent-sub">기록된 거래가 없습니다.</li>';return;}
+    var rows=list.map(function(s){
+      var li=document.createElement('li'),b=document.createElement('button');
+      b.type='button';b.dataset.sig=s.signature;b.dataset.bt=s.blockTime||'';
+      b.innerHTML='<span class="rdot '+(s.err?'bad':'')+'"></span><span><span class="rk">불러오는 중…</span><span class="rt num">'+esc(fmtShort(s.blockTime))+'</span></span><span class="ra num"></span>';
+      b.addEventListener('click',function(){lookup(s.signature);if(window.matchMedia('(max-width:980px)').matches)out.scrollIntoView({behavior:'smooth',block:'start'});});
+      li.appendChild(b);rlist.appendChild(li);
+      return {s:s,b:b};
+    });
+    lastSig=list[list.length-1].signature;
+    more.hidden=list.length<12;
+    markCurrent();
+    /* devnet 공개 RPC는 몰아서 부르면 429로 막는다 → 한 건씩, 간격을 두고 */
+    return pool(rows,1,function(r){
+      return sleep(250).then(function(){return getTx(r.s.signature);}).then(function(tx){
+        if(tx)fillRow(r.b,analyze(r.s.signature,tx));else failRow(r.b);
+      },function(){failRow(r.b);});
+    });
+  }).catch(function(e){
+    var li=document.createElement('li');li.className='recent-sub';li.textContent='최근 거래를 불러오지 못했습니다. '+(e&&e.message?e.message:'');
+    rlist.appendChild(li);
+  });
+}
+document.getElementById('reload').addEventListener('click',function(){loadRecent(true);});
+more.addEventListener('click',function(){loadRecent(false);});
+
+var first=params.get('tx');
+lookup(parseSig(first)||DEFAULT_TX,first);
+loadRecent(true);
+})();
+</script>
+</body>
+</html>
