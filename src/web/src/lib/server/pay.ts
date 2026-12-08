@@ -2,13 +2,25 @@
 // 서버가 돈을 움직일 수 있는 유일한 길: DB 주문과 일치하는 pay 거래에 platform_signer 공동 서명.
 import { createHash } from "node:crypto";
 import { PublicKey, Transaction } from "@solana/web3.js";
-import { orderPda, paymentAta, pointsPda, visitPda } from "@shared/pda";
+import { SYSTEM_PROGRAM_ID, TOKEN_2022_PROGRAM_ID } from "@shared/constants";
+import {
+  configPda,
+  creatorPda,
+  creatorTokenPda,
+  orderPda,
+  paymentAta,
+  pointReservePda,
+  pointsPda,
+  vaultPda,
+  vaultTokenPda,
+  visitPda,
+} from "@shared/pda";
 import { calcSplit } from "@shared/settlement";
 import { buildPayTransaction } from "@shared/tx";
-import { ACCOUNT_SIZE, getOnchainConfig, rentFor, type Ctx } from "./ctx";
+import { ACCOUNT_SIZE, getOnchainConfig, rentFor, type Ctx, type OnchainConfig } from "./ctx";
 import { nowSec } from "./db";
 import { ApiError, fmtWon } from "./http";
-import { decideCourse, getMerchant, getOrderRow } from "./orders";
+import { decideCourse, getMerchant, getOrderRow, type OrderRow } from "./orders";
 import { vaultBalance } from "./chain";
 
 const FEE_LAMPORTS = 10_000; // 서명 2개 × 5,000
@@ -44,17 +56,18 @@ export async function buildPay(
   const merchantKey = new PublicKey(row.merchant_wallet);
   const orderRecord = orderPda(merchantKey, row.order_id)[0];
 
-  const cfg = await getOnchainConfig(ctx);
-
   // 2. 아직 결제되지 않았다 / 3. 만료 전이다 (DEMO_SKIP_PRECHECK면 건너뛰어 프로그램 거절을 보인다)
+  //    DB만 보는 확인을 먼저 하고, 그다음에 체인을 읽는다.
   if (!skip) {
     if (row.status === "paid") throw new ApiError("ORDER_ALREADY_PAID", "이미 결제된 주문입니다", { order_id: row.order_id });
-    const existing = await ctx.connection.getAccountInfo(orderRecord, "confirmed");
-    if (existing) throw new ApiError("ORDER_ALREADY_PAID", "이미 결제된 주문입니다", { order_id: row.order_id });
     if (nowSec() > row.expires_at) {
       throw new ApiError("ORDER_EXPIRED", "주문이 만료되었습니다. 가게에서 새 주문을 만들어 주세요", { expires_at: row.expires_at });
     }
+    const existing = await ctx.connection.getAccountInfo(orderRecord, "confirmed");
+    if (existing) throw new ApiError("ORDER_ALREADY_PAID", "이미 결제된 주문입니다", { order_id: row.order_id });
   }
+
+  const cfg = await getOnchainConfig(ctx);
 
   // 4. account 형식 · 가게 본인 아님 · 토큰 계정 · 토큰 잔액 · SOL
   let tourist: PublicKey;
@@ -134,7 +147,7 @@ export async function buildPay(
     blockhash,
   );
   const tx = Transaction.from(built.serialize({ requireAllSignatures: false, verifySignatures: false }));
-  assertInvariants(ctx, tx, row, tourist, course, expectReward);
+  assertInvariants(ctx, tx, row, tourist, course, expectReward, cfg);
   tx.partialSign(ctx.platform);
   const messageBytes = tx.serializeMessage();
   const sha = createHash("sha256").update(messageBytes).digest("hex");
@@ -170,14 +183,18 @@ export async function buildPay(
   };
 }
 
-/** 서명 직전 불변식 (solana_pay §5). 어긋나면 서명하지 않는다. 거래의 명령 데이터를 IDL로 다시 풀어 비교한다. */
-function assertInvariants(
+/**
+ * 서명 직전 불변식 (solana_pay §5, ADR-015 #3). 어긋나면 서명하지 않는다.
+ * 거래의 명령 데이터를 IDL로 다시 풀고, pay의 18개 계정을 서버가 독립적으로 계산한 기대값과 모두 대조한다.
+ */
+export function assertInvariants(
   ctx: Ctx,
   tx: Transaction,
-  row: { order_id: string; amount: number; expires_at: number; merchant_wallet: string; receive_token_account: string },
+  row: Pick<OrderRow, "order_id" | "amount" | "expires_at" | "merchant_wallet" | "receive_token_account" | "payment_mint">,
   tourist: PublicKey,
   course: { onCourse: boolean; creatorWallet: string },
   expectReward: boolean,
+  cfg: OnchainConfig,
 ): void {
   const fail = (why: string): never => {
     throw new ApiError("INTERNAL", `공동 서명 불변식 위반: ${why}`);
@@ -199,12 +216,44 @@ function assertInvariants(
   if (d.expiresAt.toString() !== String(row.expires_at)) fail("expires_at");
   if (d.onCourse !== course.onCourse || d.expectReward !== expectReward) fail("보상 플래그");
   if (expectReward && !course.onCourse) fail("expect_reward인데 코스 밖");
-  // 계정 위치는 PAY_ACCOUNT_ORDER: 0 tourist, 1 platform_signer, 3 merchant, 7 merchant_receive_token
-  const k = ix.keys.map((a) => a.pubkey.toBase58());
-  if (k[0] !== tourist.toBase58()) fail("tourist");
-  if (k[1] !== ctx.platform.publicKey.toBase58()) fail("platform_signer");
-  if (k[3] !== row.merchant_wallet) fail("merchant");
-  if (k[7] !== row.receive_token_account) fail("수취 계정");
+  // 결제 민트: 주문 행(주문 만들 때 저장) = 배치 파일(서버 시작 때 PDA 검증) = 체인 Config
+  const mint = ctx.mint;
+  if (row.payment_mint !== mint.toBase58()) fail("주문의 payment_mint가 배치 파일 민트와 다름");
+  if (!cfg.paymentMint.equals(mint)) fail("체인 Config의 payment_mint가 배치 파일 민트와 다름");
+
+  // 계정 18개 (IDL pay 순서) — 서버가 따로 계산한 기대값과 하나씩 비교한다.
+  const merchant = new PublicKey(row.merchant_wallet);
+  const creator = new PublicKey(course.creatorWallet);
+  if (!new PublicKey(row.receive_token_account).equals(paymentAta(merchant, mint))) fail("수취 계정이 가게 ATA가 아님");
+  if (!cfg.pointReserveToken.equals(pointReservePda()[0])) fail("Config의 point_reserve_token");
+  if (!cfg.platformToken.equals(paymentAta(ctx.platform.publicKey, mint))) fail("Config의 platform_token");
+  const expected: [string, PublicKey][] = [
+    ["tourist", tourist],
+    ["platform_signer", ctx.platform.publicKey],
+    ["config", configPda()[0]],
+    ["merchant", merchant],
+    ["merchant_vault", vaultPda(merchant)[0]],
+    ["vault_token", vaultTokenPda(merchant)[0]],
+    ["tourist_token", paymentAta(tourist, mint)],
+    ["merchant_receive_token", new PublicKey(row.receive_token_account)],
+    ["payment_mint", mint],
+    ["creator_escrow", creatorPda(creator)[0]],
+    ["creator_token", creatorTokenPda(creator)[0]],
+    ["point_reserve_token", pointReservePda()[0]],
+    ["platform_token", paymentAta(ctx.platform.publicKey, mint)],
+    ["tourist_points", pointsPda(tourist)[0]],
+    ["visit_record", visitPda(merchant, tourist)[0]],
+    ["order_record", orderPda(merchant, row.order_id)[0]],
+    ["token_program", TOKEN_2022_PROGRAM_ID],
+    ["system_program", SYSTEM_PROGRAM_ID],
+  ];
+  if (ix.keys.length !== expected.length) fail("계정 수");
+  expected.forEach(([name, key], i) => {
+    if (!ix.keys[i].pubkey.equals(key)) fail(name);
+  });
+  // 서명자는 관광객·플랫폼 둘뿐
+  const signers = ix.keys.filter((a) => a.isSigner).map((a) => a.pubkey.toBase58());
+  if (signers.length !== 2 || signers[0] !== tourist.toBase58() || signers[1] !== ctx.platform.publicKey.toBase58()) fail("서명자");
   if (tourist.toBase58() === row.merchant_wallet) fail("가게 본인");
   if (course.onCourse && tourist.toBase58() === course.creatorWallet) fail("제작자 본인");
 }

@@ -1,4 +1,5 @@
 // 데모 전용 (DEMO_MODE=true일 때만): 플랫폼 키 인출 시도, 데모 지갑 서명 보조, 변조 거래 거절, 가게 예치·인출 거래 조립.
+import { createHash } from "node:crypto";
 import { PublicKey, SendTransactionError, Transaction } from "@solana/web3.js";
 import { loadKey } from "@shared/env";
 import { paymentAta } from "@shared/pda";
@@ -9,6 +10,7 @@ import { getOnchainConfig, type Ctx } from "./ctx";
 import { nowSec } from "./db";
 import { ApiError, scrub } from "./http";
 import { decideCourse, getMerchant, getOrderRow } from "./orders";
+import { assertInvariants } from "./pay";
 import { calcSplit } from "@shared/settlement";
 
 export function requireDemo(ctx: Ctx): void {
@@ -29,9 +31,31 @@ export function demoWallets(ctx: Ctx): DemoWallet[] {
   ];
 }
 
+/** 서명 보조가 받아 주는 거래의 유효 시간 (서버 발급 뒤). blockhash 수명(약 60~90초)보다 조금 길게. */
+const ISSUED_TTL_SEC = 120;
+
+/** `POST /api/merchants/{id}/tx`가 발급한 가게 거래의 메시지 해시 (한 번 쓰면 지운다). 프로세스 메모리에만 둔다. */
+type IssuedMerchantTx = { wallet: string; action: "deposit" | "withdraw"; exp: number };
+const g = globalThis as unknown as { __issuedMerchantTx?: Map<string, IssuedMerchantTx> };
+const issuedMerchantTx = (g.__issuedMerchantTx ??= new Map());
+
+const sha256Hex = (b: Uint8Array) => createHash("sha256").update(b).digest("hex");
+
+function decodeIx(ctx: Ctx, data: Buffer): string | null {
+  // BorshInstructionCoder.decode (타입 선언의 InstructionCoder에는 빠져 있다)
+  const coder = ctx.program.coder.instruction as unknown as { decode(data: Buffer): { name: string } | null };
+  try {
+    return coder.decode(data)?.name ?? null;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * 서명 보조: 데모 키로 거래에 서명만 해서 돌려준다 (보내는 것은 화면이 한다 — 지갑 경로와 같은 흐름).
- * 안전장치: 배치 파일의 관광객·가게 키만, fee payer가 그 키, 명령은 모두 ad_vault 프로그램.
+ * 호출 전에 라우트가 DEMO_MODE와 loopback을 확인한다. 여기서는 **서버가 방금 발급한 거래인지** 본다 (ADR-015 #2):
+ * - 관광객 키: 명령 1개 `pay`, 관광객 자리 = 그 키, 메시지 해시가 최근 order_attestations(그 관광객)에 있다.
+ * - 가게 키: 명령 1개 `deposit`·`withdraw`, 가게 자리 = 그 키, 메시지 해시가 이 서버가 발급한 가게 거래 목록에 있다.
  */
 export function assistSign(ctx: Ctx, body: { key?: unknown; transaction?: unknown }): { transaction: string } {
   requireDemo(ctx);
@@ -47,8 +71,31 @@ export function assistSign(ctx: Ctx, body: { key?: unknown; transaction?: unknow
   const kp = loadKey(ctx.env, w.key);
   if (kp.publicKey.toBase58() !== w.wallet) throw new ApiError("INTERNAL", `${w.key} 키 파일이 배치 파일 주소와 다르다`);
   if (!tx.feePayer?.equals(kp.publicKey)) throw new ApiError("INVALID_REQUEST", "fee payer가 이 데모 지갑이 아닙니다");
-  if (!tx.instructions.length || !tx.instructions.every((ix) => ix.programId.equals(ctx.program.programId))) {
-    throw new ApiError("INVALID_REQUEST", "ad_vault 명령만 서명합니다");
+  if (tx.instructions.length !== 1 || !tx.instructions[0].programId.equals(ctx.program.programId)) {
+    throw new ApiError("INVALID_REQUEST", "ad_vault 명령 하나만 서명합니다");
+  }
+  const ix = tx.instructions[0];
+  const name = decodeIx(ctx, ix.data);
+  const sha = sha256Hex(tx.serializeMessage());
+  const now = nowSec();
+
+  if (w.role === "tourist") {
+    if (name !== "pay") throw new ApiError("INVALID_REQUEST", "관광객 데모 지갑은 결제(pay)만 서명합니다");
+    if (!ix.keys[0]?.pubkey.equals(kp.publicKey)) throw new ApiError("INVALID_REQUEST", "결제의 관광객이 이 데모 지갑이 아닙니다");
+    const att = ctx.db
+      .prepare(`SELECT 1 FROM order_attestations WHERE message_sha256 = ? AND tourist_wallet = ? AND signed_at >= ? LIMIT 1`)
+      .get(sha, w.wallet, now - ISSUED_TTL_SEC);
+    if (!att) throw new ApiError("INVALID_REQUEST", "서버가 방금 발급한 결제 거래가 아닙니다 (다시 결제를 눌러 주세요)");
+  } else {
+    if (name !== "deposit" && name !== "withdraw") throw new ApiError("INVALID_REQUEST", "가게 데모 지갑은 예치·인출만 서명합니다");
+    // deposit·withdraw 모두 계정 0이 merchant 서명자다.
+    if (!ix.keys[0]?.pubkey.equals(kp.publicKey)) throw new ApiError("INVALID_REQUEST", "거래의 가게가 이 데모 지갑이 아닙니다");
+    for (const [k, v] of issuedMerchantTx) if (v.exp < now) issuedMerchantTx.delete(k);
+    const issued = issuedMerchantTx.get(sha);
+    if (!issued || issued.wallet !== w.wallet || issued.action !== name) {
+      throw new ApiError("INVALID_REQUEST", "서버가 방금 발급한 예치·인출 거래가 아닙니다 (다시 눌러 주세요)");
+    }
+    issuedMerchantTx.delete(sha);
   }
   tx.partialSign(kp);
   return { transaction: tx.serialize({ requireAllSignatures: false, verifySignatures: false }).toString("base64") };
@@ -80,6 +127,8 @@ export async function buildMerchantTx(
       : await buildWithdrawInstruction({ program: ctx.program, merchant, amount: BigInt(amount), config: cfg });
   const { blockhash, lastValidBlockHeight } = await ctx.connection.getLatestBlockhash("confirmed");
   const tx = new Transaction({ feePayer: merchant, recentBlockhash: blockhash }).add(ix);
+  // 서명 보조가 "이 서버가 발급한 거래"인지 확인할 수 있게 메시지 해시를 잠깐 기억한다 (ADR-015 #2).
+  issuedMerchantTx.set(sha256Hex(tx.serializeMessage()), { wallet: m.wallet, action: body.action, exp: nowSec() + ISSUED_TTL_SEC });
   return {
     transaction: tx.serialize({ requireAllSignatures: false, verifySignatures: false }).toString("base64"),
     blockhash,
@@ -177,6 +226,8 @@ export async function tamperAttempt(ctx: Ctx, body: { order_id?: unknown; tamper
     blockhash,
   );
   const tx = Transaction.from(built.serialize({ requireAllSignatures: false, verifySignatures: false }));
+  // 변조 시연도 공동 서명은 정상 결제와 같은 불변식을 통과한 거래에만 한다 (ADR-015 #3).
+  assertInvariants(ctx, tx, row, tourist.publicKey, course, expectReward, cfg);
   tx.partialSign(ctx.platform);
   // 서명된 바이트를 바꾼다: 메시지에서 명령 데이터의 amount(8바이트, order_id 뒤) 또는 수취 계정 키.
   const wire = Buffer.from(tx.serialize({ requireAllSignatures: false, verifySignatures: false }));
