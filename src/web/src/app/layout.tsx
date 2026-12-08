@@ -4,7 +4,7 @@ import "./globals.css";
 import { Providers } from "@/components/Providers";
 
 export const metadata: Metadata = {
-  title: "참여형 경제 | 광안리 코스 결제",
+  title: "로컬 루프 | 광안리 코스 결제",
   description: "손님이 결제할 때만 광고비가 나갑니다. 광안리 코스를 따라 결제하면 광고비가 한 거래 안에서 코스 제작자·관광객·플랫폼에게 나뉘는 솔라나 devnet 데모",
   icons: {
     icon: [

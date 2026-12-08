@@ -6,6 +6,7 @@
 import Link from "next/link";
 import { Fragment, useEffect, useRef } from "react";
 import { SplitBar, type SplitBarItem } from "../SplitBar";
+import { Wordmark } from "../Wordmark";
 import { startBay } from "./bay";
 import "./landing.css";
 
@@ -177,11 +178,11 @@ export function Landing() {
     <div className="lp" ref={rootRef}>
       <nav className="lp-nav" data-tone="dark" aria-label="주 메뉴">
         <div className="lp-nav-in">
-          <a className="lp-logo" href="#top">
+          <a className="lp-logo" href="#top" aria-label="로컬 루프 처음으로">
             <svg viewBox="0 0 100 100" aria-hidden="true">
               <use href="#lp-sym" />
             </svg>
-            참여형 경제
+            <Wordmark className="lp-wordmark" height={15} />
           </a>
           <div className="lp-nav-links">
             <a href="#how">작동 방식</a>
@@ -446,7 +447,7 @@ export function Landing() {
       <footer className="lp-footer">
         <div className="lp-wrap">
           <p>
-            참여형 경제는 부산 블록체인 해커톤 2026 출품작입니다. 솔라나 devnet에서 동작하는 테스트 버전이며, 결제 토큰은 1토큰을 1원으로 표시하는 테스트 토큰으로
+            로컬 루프는 부산 블록체인 해커톤 2026 출품작입니다. 솔라나 devnet에서 동작하는 테스트 버전이며, 결제 토큰은 1토큰을 1원으로 표시하는 테스트 토큰으로
             실제 돈이 아닙니다. 광안리 파도 카페와 광안리 등대 소품샵은 시연용 가상 가게입니다.
           </p>
           <p>숫자 출처: 서플(2026.9.15) 숙박앱 입점 업체 광고비 조사, 부산일보(2026.11.6) 부산시 외국인 관광객 발표.</p>

@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100" height="100" role="img" aria-label="참여형 경제 심볼">
-  <!-- 참여형 경제 심볼 (어두운 배경용, 밤바다 #0E2440 위). 띠 색만 밝게 바꿨다: 물빛 #2BC0A8, 바다 #2F86F0 -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100" height="100" role="img" aria-label="로컬 루프 심볼">
+  <!-- 로컬 루프 심볼 (어두운 배경용, 밤바다 #0E2440 위). 띠 색만 밝게 바꿨다: 물빛 #2BC0A8, 바다 #2F86F0 -->
   <defs>
     <clipPath id="cpe-symd-clip"><circle cx="50" cy="50" r="46"/></clipPath>
   </defs>

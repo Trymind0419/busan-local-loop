@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="참여형 경제">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="로컬 루프">
   <!-- 정사각 앱 아이콘. Solana Pay GET 응답의 icon, Phantom 승인 화면, 휴대폰 홈 화면 아이콘에 쓴다.
        밤바다(#0E2440) 둥근 사각 + 어두운 배경용 심볼. 모서리 반지름 = 한 변의 약 22%.
        지갑은 SVG를 안 그릴 수 있으므로 서버 icon에는 app-icon-256.png(또는 512)를 쓴다 -->

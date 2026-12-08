@@ -16,6 +16,7 @@
 
 | 부품 | 파일 | 내용 |
 |---|---|---|
+| 워드마크 | `public/brand/logo-*.svg`, `components/Wordmark.tsx` | 「로컬 루프」 (2026-12-08 이름 변경, brand.md §2). 시연 화면 헤더는 가로 로고 그림, 소개 홈페이지 메뉴줄은 글자색을 따르는 `Wordmark` |
 | 공통 헤더 | `components/TopBar.tsx` | 가로 로고(홈페이지로), 코스 이름, 가게·관광객·제작자 글자 탭(현재 화면은 밑줄), 체인 표시. 화면 위에 붙어 있다 |
 | 지갑 줄 | `components/WalletBar.tsx` `WalletBar` | 서명 지갑 이름과 줄인 주소, 연결 버튼(밤바다 남색), Phantom 앱에서 열기 |
 | 시연 도구 | `components/WalletBar.tsx` `DemoTools` | 화면 맨 아래 접힌 줄. 데모 서명 선택(`data-testid="demo-signer"`)과 관광객 화면의 "주문 번호로 결제 화면 열기"를 담는다. 데모 서명이 꺼진 환경에서는 그리지 않는다 |

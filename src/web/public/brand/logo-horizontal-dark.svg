@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 412 100" width="412" height="100" role="img" aria-label="참여형 경제">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 358 100" width="358" height="100" role="img" aria-label="로컬 루프">
   <!-- 가로 조합 (어두운 배경용): 밝은 띠 색 + 흰 워드마크 -->
   <defs>
     <clipPath id="cpe-hd-clip"><circle cx="50" cy="50" r="46"/></clipPath>
@@ -9,10 +9,9 @@
     <path fill="#2F86F0" d="M-4 61.25C8.67 55.92 21.33 55.92 34 61.25S59.33 66.58 72 61.25S97.33 55.92 110 61.25L110 110L-4 110Z"/>
   </g>
   <g transform="translate(124 25) scale(0.5)" fill="none" stroke="#FFFFFF" stroke-width="12" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M24 5H38M8 19H54M31 19L9 50M31 19L53 50M80 2V58M80 30H95M18 70H82V97H18Z"/>
-    <g transform="translate(110 0)"><circle cx="32" cy="50" r="23"/><path d="M84 3V97M64 36H84M64 64H84"/></g>
-    <g transform="translate(220 0)"><path d="M24 4H38M10 17H50"/><circle cx="30" cy="37" r="11"/><path d="M82 2V58M66 18H82M66 40H82"/><ellipse cx="48" cy="83" rx="26" ry="13"/></g>
-    <g transform="translate(356 0)"><path d="M8 12H46V54M82 2V58M64 20H82M64 40H82"/><ellipse cx="48" cy="83" rx="26" ry="13"/></g>
-    <g transform="translate(466 0)"><path d="M6 22H48M27 22L6 80M27 22L48 80M72 12V88M58 50H72M92 2V98"/></g>
+    <g><path d="M16 5H84V25H16V45H84 M50 65V89 M6 89H94"/></g>
+    <g transform="translate(110 0)"><path d="M6 5H40V40M8 23H40 M82 2V44M60 23H82 M14 60H86V78H14V96H86"/></g>
+    <g transform="translate(246 0)"><path d="M16 5H84V24H16V43H84 M6 60H94 M50 60V97"/></g>
+    <g transform="translate(356 0)"><path d="M12 5H88 M10 54H90 M34 5V54M66 5V54 M6 89H94"/></g>
   </g>
 </svg>

@@ -15,8 +15,8 @@ export function TopBar({ active }: { active?: "merchant" | "tourist" | "creator"
     <>
       <header className="hdr">
         <div className="hdr-in">
-          <Link href="/" className="hdr-logo" aria-label="참여형 경제 소개 홈페이지">
-            <img src="/brand/logo-horizontal.svg" alt="참여형 경제" width={107} height={26} />
+          <Link href="/" className="hdr-logo" aria-label="로컬 루프 소개 홈페이지">
+            <img src="/brand/logo-horizontal.svg" alt="로컬 루프" width={93} height={26} />
           </Link>
           <span className="hdr-ctx">광안리 로컬 오션뷰 코스</span>
           <nav className="hdr-nav" aria-label="시연 화면">
