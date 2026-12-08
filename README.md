@@ -1,5 +1,7 @@
 # 로컬 루프 (Local Loop)
 
+> **In English.** Local Loop is performance-based ad settlement for local tourism on Solana. When a tourist pays at a shop by QR along a curated course, 10% of the payment is taken from the shop's prepaid ad budget (an on-chain vault) and split 40/20/40 between the course creator, the tourist (points) and the platform. The shop still receives the full payment. The deposit to the shop, the ad-fee deduction and the split run in one Solana transaction, so they succeed or fail together. Only the shop's wallet can withdraw its vault; the platform key is rejected (error 6006). Built for the Busan Blockchain Hackathon 2026 (Solana Venture track), running on devnet with a Gwangalli (Busan) demo course.
+
 관광객이 코스를 따라 가게에서 QR로 결제하면, 가게가 미리 맡긴 광고비 예산에서 결제액의 10%가 **코스 제작자 40% · 관광객 포인트 20% · 플랫폼 40%** 로 나뉩니다. 가게는 결제액을 전액 받습니다. 가게 입금, 광고비 차감, 세 몫 배분이 **솔라나 거래 하나**에서 함께 성공하거나 함께 실패합니다.
 
 - **부산 블록체인 해커톤 2026** (솔라나 재단 × DB증권) 출전작
@@ -11,6 +13,7 @@
 - 가게는 손님이 오든 안 오든 광고비를 먼저 냅니다. 숙박앱 입점 업체는 광고비로 월평균 199만 원을 쓰고, 그중 75%가 노출광고입니다 ([서플, 2026-09-15](https://supple.kr/news/cmu2382xn00a338t2lk0hjc04)).
 - 좋은 코스를 만든 사람(여행자, 크리에이터, 현지 주민)은 그 코스가 만든 매장 매출에서 보상을 받을 방법이 없습니다.
 - 가게, 제작자, 관광객은 서로 모르는 사이라서, 플랫폼 한 곳이 보고하는 정산 내역과 보관 자금을 그대로 믿기 어렵습니다.
+- 부산을 찾는 외국인 관광객은 2026년 1~9월 393만 명(+47.0%), 카드 소비는 1조 162억 원(+51.9%)입니다 ([부산일보, 2026-11-06](https://www.busan.com/view/busan/view.php?code=2026110616381758611)). 그래서 부산 광안리에서 시작합니다.
 
 로컬 루프는 광고비를 **실제 결제가 일어났을 때만** 빠지게 바꿉니다. 이 사실은 누구나 탐색기에서 확인할 수 있습니다.
 
@@ -28,10 +31,13 @@
 
 예: 30,000원 결제 → 가게 30,000 전액 입금, 금고에서 광고비 3,000 차감 → 제작자 1,200 · 관광객 포인트 600 · 플랫폼 1,200
 
+- **수익**: 플랫폼 몫은 광고비의 40%, 곧 코스를 거친 결제액의 4%입니다. 가게는 손님이 실제로 결제했을 때만 광고비를 냅니다.
+- **확장 순서**: 부산 광안리 → 국내 관광지 → 외국인 관광객 결제
+
 ## 왜 솔라나인가
 
-- **소액 분배**: 5,000원 결제의 광고비 500원을 200 · 100 · 200으로 나눠도, 수수료가 서명당 5,000 lamports로 고정이라 부담이 없습니다.
-- **빠른 확정**: 매장 결제에 필요한 1초 안팎의 확정 속도.
+- **소액 분배**: 5,000원 결제의 광고비 500원을 200 · 100 · 200으로 나눠도, 수수료가 서명당 5,000 lamports로 고정이라 부담이 없습니다 ([Solana 문서: 수수료](https://solana.com/docs/core/fees)).
+- **빠른 확정**: 계산대에서 손님을 세워 두지 않을 만큼 빨리 확정됩니다.
 - **Solana Pay**: QR 한 번에 결제와 정산을 한 거래로 조립할 수 있습니다.
 
 ## devnet 배포
@@ -41,6 +47,8 @@
 | 프로그램 `ad_vault` | [`AM1eBKjrPemS5bfFmHWBaRe7NrUxZVbAQn4rfJSW4YzA`](https://explorer.solana.com/address/AM1eBKjrPemS5bfFmHWBaRe7NrUxZVbAQn4rfJSW4YzA?cluster=devnet) |
 | 결제 토큰 (Token-2022, 소수점 0자리, 시험용) | [`6bLEWhifWMSi8ahAJiwrD1vwmCUVsGbJM8o5HqRFWjZp`](https://explorer.solana.com/address/6bLEWhifWMSi8ahAJiwrD1vwmCUVsGbJM8o5HqRFWjZp?cluster=devnet) |
 | 설정 계정 `Config` | [`CUuemSiQRWdZbuG73h6q3Tuqy1qvV8VxySSgHSDBmwcB`](https://explorer.solana.com/address/CUuemSiQRWdZbuG73h6q3Tuqy1qvV8VxySSgHSDBmwcB?cluster=devnet) |
+
+**대표 거래**: [30,000원 결제 한 건 → 가게 30,000 입금 + 제작자 1,200 · 관광객 600 · 플랫폼 1,200 배분](https://explorer.solana.com/tx/2MHaCfvetbF7mrPB7k8HmJzUo3CPQnUEhxMycGDccF5fBaKrYYpR6vTR8FNzHK5ypbztDEFW6LxSD9PWGVN79Py3?cluster=devnet) (devnet, 거래 하나)
 
 가게, 관광객, 제작자 지갑 주소는 [`src/shared/deployments/devnet.json`](src/shared/deployments/devnet.json)에 있습니다. 시연 출연진은 리셋할 때마다 바뀝니다.
 
@@ -113,4 +121,9 @@ SOLANA_CLUSTER=devnet bash src/web/scripts/run.sh dev
 - 결정 기록: [proc/spec/decisions/](proc/spec/decisions/)
 - 개발 방식: 여러 AI 에이전트가 초안 → 설계 → 개발 → 교차 검수 순서로 나눠 작업했습니다 ([agent_workflow.md](proc/spec/work-rules/agent_workflow.md), 검수 기록은 [proc/state/handoffs/](proc/state/handoffs/)). 작업 틀은 [SPARK 하네스](docs/SPARK_harness.md)입니다.
 
-> 규제·법률(선불·포인트·정산 구조)은 검토 필요 항목입니다. 이 저장소의 토큰은 devnet 시험용이며 실제 가치가 없습니다.
+## 알려진 한계
+
+- **업그레이드 권한**: 지금 프로그램 업그레이드 권한은 팀(플랫폼 키)에 있습니다. 현재 코드에는 플랫폼이 금고를 꺼낼 명령이 없고, 시도하면 거절됩니다(6006). 하지만 코드를 바꾸면 달라질 수 있습니다. 실서비스에서는 멀티시그, 변경 예고 기간, 보안 감사 뒤 동결을 검토합니다.
+- **수수료**: 관광객 지갑이 거래 수수료와 새 계정 자리값을 devnet SOL로 냅니다. 수수료 대납은 후속 범위입니다.
+- **규제**: 원화 기반 토큰, 선불 보증금, 포인트·정산 구조는 규제·법률 검토가 필요합니다.
+- **토큰**: 이 저장소의 결제 토큰은 devnet 시험용이며 실제 가치가 없습니다.
