@@ -5,8 +5,16 @@
 // 숫자: 시연 숫자는 seed_data §4, 시장 숫자는 business_model.md의 출처 있는 값만.
 import Link from "next/link";
 import { Fragment, useEffect, useRef } from "react";
+import { SplitBar, type SplitBarItem } from "../SplitBar";
 import { startBay } from "./bay";
 import "./landing.css";
+
+// 휴대폰 ③ 영수증의 배분 막대 — 실제 영수증(SplitReceiptCard)과 같은 부품에 시드 값(30,000원 결제의 광고비 3,000원)을 넣는다.
+const DEMO_SPLIT: SplitBarItem[] = [
+  { role: "creator", label: "코스 제작자", amount: 1200 },
+  { role: "points", label: "내 포인트", amount: 600, mine: true },
+  { role: "platform", label: "플랫폼", amount: 1200 },
+];
 
 const STATEMENT =
   "숙박앱에 입점한 가게는 한 달 평균 199만 원을 광고에 씁니다. 그중 75%는 손님이 오든 안 오든 나가는 노출 광고입니다. 우리는 반대로 만들었습니다. 손님이 와서 결제해야만 광고비가 나갑니다.";
@@ -574,25 +582,7 @@ function PhoneDemo() {
             <b>30,000원</b>
           </div>
           <div className="lp-m-sub">광고비 3,000원이 이렇게 나뉘었어요</div>
-          <div className="lp-tide">
-            <i />
-            <i />
-            <i />
-          </div>
-          <div className="lp-tide-l">
-            <div>
-              <span>코스 제작자</span>
-              <b>1,200</b>
-            </div>
-            <div>
-              <span>내 포인트</span>
-              <b>600</b>
-            </div>
-            <div>
-              <span>플랫폼</span>
-              <b>1,200</b>
-            </div>
-          </div>
+          <SplitBar className="lp-sbar" items={DEMO_SPLIT} />
           <div className="lp-m-row is-s">
             <span>방문</span>
             <b>첫 방문</b>

@@ -128,22 +128,16 @@
 .lp-m-row.is-s b, .lp-m-row.is-s2r b { font-size: 13px; }
 .lp-m-row.is-s2r { margin-top: 6px; }
 .lp-m-sub { margin-top: 12px; font-size: 11.5px; color: var(--ink-2); }
-.lp-tide, .lp-tide-l { display: grid; grid-template-columns: 2fr 1fr 2fr; gap: 3px; }
-.lp-tide { height: 10px; margin-top: 8px; }
-.lp-tide i { display: block; transform-origin: left; transform: scaleX(0); }
-.lp-tide i:nth-child(1) { background: var(--coral); border-radius: 5px 0 0 5px; }
-.lp-tide i:nth-child(2) { background: var(--teal); }
-.lp-tide i:nth-child(3) { background: var(--blue); border-radius: 0 5px 5px 0; }
-.lp-screen.is-on .lp-tide i { animation: lp-fillx 0.8s var(--ease) forwards; }
-.lp-screen.is-on .lp-tide i:nth-child(2) { animation-delay: 0.15s; }
-.lp-screen.is-on .lp-tide i:nth-child(3) { animation-delay: 0.3s; }
-@keyframes lp-fillx { to { transform: scaleX(1); } }
-.lp-tide-l { margin-top: 7px; }
-.lp-tide-l span { display: block; font-size: 10.5px; color: var(--muted); }
-.lp-tide-l b { font-size: 15px; font-weight: 800; }
-.lp-tide-l div:nth-child(1) b { color: var(--coral-ink); }
-.lp-tide-l div:nth-child(2) b { color: var(--teal-ink); }
-.lp-tide-l div:nth-child(3) b { color: var(--blue); }
+/* 배분 막대는 실제 영수증과 같은 부품(SplitBar, globals.css .sbar-*). 휴대폰 안 크기와 "화면이 켜질 때 차오름"만 여기서 */
+.lp-sbar .sbar-track { height: 10px; margin-top: 8px; }
+.lp-sbar .sbar-track i { transform: scaleX(0); }
+.lp-screen.is-on .lp-sbar .sbar-track i { animation: sbar-fill 0.8s var(--ease) forwards; }
+.lp-screen.is-on .lp-sbar .sbar-track i:nth-child(2) { animation-delay: 0.15s; }
+.lp-screen.is-on .lp-sbar .sbar-track i:nth-child(3) { animation-delay: 0.3s; }
+.lp-sbar .sbar-legend { margin-top: 7px; }
+.lp-sbar .sbar-legend span { font-size: 10.5px; }
+.lp-sbar .sbar-legend .is-mine span { color: var(--muted); font-weight: 400; }
+.lp-sbar .sbar-legend b { font-size: 15px; }
 
 /* ---------- ④ 배분: 로고의 원이 펼쳐져 막대가 된다 ---------- */
 .lp-split { height: 300vh; background: var(--night); }
@@ -244,6 +238,6 @@
 @media (prefers-reduced-motion: reduce) {
   :root:has(.lp) { scroll-behavior: auto; }
   .lp-screen, .lp-step, .lp-words span, .lp-map .lp-stop, .lp-verdict, .lp-tile, .lp-art { transition: none; }
-  .lp-screen.is-on .lp-tide i, .lp-panel.is-play .lp-try { animation: none; }
-  .lp-tide i { transform: none; }
+  .lp-screen.is-on .lp-sbar .sbar-track i, .lp-panel.is-play .lp-try { animation: none; }
+  .lp-sbar .sbar-track i { transform: none; }
 }
