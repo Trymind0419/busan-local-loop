@@ -5,8 +5,11 @@ import { handle } from "@/lib/server/route";
 export const dynamic = "force-dynamic";
 
 // 브라우저용 RPC 중계 (reads §0). devnet RPC 주소(키 포함)는 서버에만 있다.
-// 화면(lib/client/chain.ts)이 실제로 부르는 메서드만 통과시킨다: 전송, 서명 상태, 실패 로그 조회.
-const ALLOWED = new Set(["sendTransaction", "getSignatureStatuses", "getTransaction"]);
+// 화면(lib/client/chain.ts)이 실제로 부르는 메서드만 통과시킨다: 전송, 서명 상태, 실패 로그 조회,
+// 거절 확인 버튼의 시뮬레이션(보내지 않음).
+const ALLOWED = new Set(["sendTransaction", "getSignatureStatuses", "getTransaction", "simulateTransaction"]);
+// simulateTransaction 설정에서 받는 키. accounts(계정 내용 덤프)처럼 응답을 키우는 옵션은 받지 않는다.
+const SIM_CONFIG_KEYS = new Set(["encoding", "sigVerify", "replaceRecentBlockhash", "commitment", "minContextSlot"]);
 const MAX_BODY_BYTES = 16 * 1024; // 거래 1건(1,232바이트) base64 ≈ 1.7KB
 const MAX_BATCH = 5;
 const MAX_SIGS = 10; // getSignatureStatuses 한 번에 볼 서명 수
@@ -46,6 +49,13 @@ function badParams(r: RpcReq): string | null {
   if (!Array.isArray(p) || p.length < 1 || p.length > 2) return "params는 1~2개 배열";
   if (r.method === "sendTransaction") {
     return typeof p[0] === "string" && p[0].length <= 2_000 ? null : "거래 문자열 길이";
+  }
+  if (r.method === "simulateTransaction") {
+    if (typeof p[0] !== "string" || p[0].length > 2_000) return "거래 문자열 길이";
+    if (p.length === 1) return null;
+    const c = p[1];
+    if (!c || typeof c !== "object" || Array.isArray(c)) return "설정은 객체";
+    return Object.keys(c).every((k) => SIM_CONFIG_KEYS.has(k)) ? null : "허용되지 않은 시뮬레이션 설정";
   }
   if (r.method === "getSignatureStatuses") {
     return Array.isArray(p[0]) && p[0].length >= 1 && p[0].length <= MAX_SIGS && p[0].every((s) => typeof s === "string" && s.length <= 100)

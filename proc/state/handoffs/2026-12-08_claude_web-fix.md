@@ -1,6 +1,6 @@
 # 3b 데모 웹 — Codex 검수 REJECT 수정 인수인계
 
-- 날짜·에이전트·브랜치: 2026-12-08 · claude · `Trymind0419/claude-web` — 커밋 `cb2c1a5`(서버 쪽 🔴1·🔴3), `c356364`(🔴2·🔴1 보강·🟡·명세), 이 인수인계 커밋(인수인계 2개 + `src/web/scripts/smoke-demo-sign.mjs`)
+- 날짜·에이전트·브랜치: 2026-12-08 · claude · `Trymind0419/claude-web` — 커밋 `cb2c1a5`(서버 쪽 🔴1·🔴3), `c356364`(🔴2·🔴1 보강·🟡·명세), `d897244`(인수인계 2개 + `src/web/scripts/smoke-demo-sign.mjs`), 재검수 후속 커밋(거절 확인 버튼 시뮬레이션 전용 — 맨 아래 "재검수 후속" 절)
 - 단계: 2(개발) 수정 → 4b 재검수(지휘자가 Codex에 맡김)
 - 검수 결과 파일: `Trymind0419/codex-review-claude-web` 커밋 `002c385`의 `proc/state/handoffs/2026-12-08_codex_review-claude-web.md` (판정 REJECT, 🔴 3건). 재검수 중 Codex가 `cb2c1a5`에 낸 추가 지적 2건(0.0.0.0 바인딩, `readJson` 배열 거절로 RPC 묶음 깨짐)도 함께 고쳤다.
 - 결정 기록: [ADR-015](../../spec/decisions/ADR-015_데모서명보조_접근경계_보상조건재승인.md) (Accepted)
@@ -47,14 +47,14 @@
 - Phantom 점검 2·5·6번, 7번의 만료 QR (오너가 생략·측정 못함).
 
 ## 다음 에이전트가 할 일
-1. **Codex(지휘자가 맡김)**: `cb2c1a5`·`c356364` 재검수. 볼 곳: `lib/server/pay.ts` `assertInvariants`, `lib/server/http.ts` 루프백 판정과 `run.sh`의 `APP_HOST`, `lib/server/demo.ts` `assistSign`, `PayView.tsx`의 `payAttempt` 비교, `api/rpc/route.ts`.
+1. **Codex(지휘자가 맡김)**: `cb2c1a5`·`c356364` 재검수 (끝남), 그리고 재검수 후속 커밋의 거절 확인 버튼(`PayView.tsx` `probe`, `chain.ts` `simulateUnsigned`, `api/rpc/route.ts`) 확인. 볼 곳: `lib/server/pay.ts` `assertInvariants`, `lib/server/http.ts` 루프백 판정과 `run.sh`의 `APP_HOST`, `lib/server/demo.ts` `assistSign`, `PayView.tsx`의 `payAttempt` 비교, `api/rpc/route.ts`.
 2. **지휘자**: 재검수 통과 뒤 오너 허락을 받아 `main` 병합. 디자인 수정은 별도 작업대에서(이 브랜치는 디자인을 건드리지 않았다).
 3. **오너(촬영 직전)**: `demo:reset --new-cast` (이 작업에서는 하지 않았다). 정상 결제는 Phantom + 휴대폰 기본 카메라, 거절·재승인 장면은 웹 결제 화면.
 
 ## 함정·결정
 - **웹 서버는 이제 `127.0.0.1`에만 바인딩된다.** 같은 와이파이 기기에서 `http://<PC IP>:포트`로 열려면 `APP_HOST=0.0.0.0 bun run dev` — 그때 데모 서명·플랫폼 인출 시도·변조 시연은 꺼진다(의도). 휴대폰은 cloudflared 터널(`tunnel.sh`, 이제 `http://127.0.0.1:<APP_PORT>`로 연결)로 들어온다. WSL2에서 Windows 쪽 브라우저(Orca 브라우저 포함)의 `localhost:9120`은 그대로 열린다 (확인함).
 - **`src/web/package.json`에 `"type": "module"`을 넣었다.** 테스트를 tsx로 돌리면 web 코드가 CJS로 읽혀 `src/shared/tx.ts`의 `import anchor from "@anchor-lang/core"`가 깨졌기 때문. web에는 CJS 전용 파일(`require`·`__dirname`·`module.exports`)이 없고, `bun run build` 성공을 확인했다.
-- 화면의 재승인 비교는 `reward_preview`를 기준으로 한다. "결제 시도 (거절 확인용)" 버튼(스위치 켤 때만)은 일부러 비교하지 않는다 — 프로그램 거절을 보이려는 버튼이다.
+- 화면의 재승인 비교는 `reward_preview`를 기준으로 한다. "결제 시도 (거절 확인용)" 버튼(스위치 켤 때만)은 **시뮬레이션만** 한다 (아래 "재검수 후속" — 처음엔 서명·전송까지 해서 Codex가 REJECT).
 - 루프백 판정은 Next.js 라우트 핸들러가 소켓 주소를 주지 않아 리스너 바인딩 + 헤더로 한다 (ADR-015 대안).
 - 데모 서명의 "서버 발급" 목록(가게 거래)은 프로세스 메모리에 있다. 서버를 다시 켜면 비므로 그 전에 받은 가게 거래는 다시 눌러야 한다.
 - **에이전트 쪽 함정**: Claude Code의 백그라운드 명령은 기본 30분 제한이 있어 dev 서버·터널이 점검 도중 꺼졌다(서버 수십 초 중단, 터널 주소 바뀜). 오래 띄울 서버·터널은 최대 제한(2시간)으로 켜고, 터널을 다시 켜면 주소가 바뀐다는 것을 먼저 알린다.
@@ -82,3 +82,17 @@ node src/web/scripts/smoke-demo-sign.mjs src/web   # (저장소 루트, 서버 �
 - `POST /api/demo/platform-withdraw` → `rejected: true, verified: true, 6006 Unauthorized, 3,000 → 3,000`. `POST /api/demo/tamper-attempt` → `rejected: true`(signature verification).
 - 🔴2 화면 확인 (Orca 브라우저, `localhost:9120/tourist/pay/<B 2,000 주문>`, 데모 관광객 2): 폴링 응답만 `budget_short`로 바꿔 "보상 없이 결제"를 띄우고 누름 → 서버는 예산이 충분해 `expect_reward: true`로 조립 → 화면이 **서명 요청 없이** "결제 조건이 바뀌었습니다 — 광안리 등대 소품샵 2,000원 · 예상 적립 포인트 40 …" (나간 요청은 `POST /api/pay?reward=0` 하나). 폴링을 실제 값으로 되돌리자 "광고 예산이 다시 충분해져 보상 결제로 바뀌었습니다" + 예상 포인트 40 + "2,000원 결제" 버튼.
 - `.next/static`에 `helius`·`api-key` 문자열 없음, 스모크 서버 로그에도 없음.
+
+## 재검수 후속 — 촬영용 거절 확인 버튼 (d897244 지적)
+
+- 검수 결과 파일: `Trymind0419/codex-review-claude-web` 커밋 `68fc371`의 `proc/state/handoffs/2026-12-08_codex_rereview-claude-web-followup.md` (판정 REJECT, 🔴 1건). 데모 서명 경계·일반 결제 재승인·RPC 묶음·공동 서명 검사는 통과.
+- 지적: "결제 시도 (거절 확인용)"(`DEMO_SKIP_PRECHECK=true`일 때만)이 보상 조건 비교 없이 서명·전송해, 예산이 회복된 상황이면 정상 보상 결제에 서명을 요청한다.
+- 처리: **고침.** 버튼은 `POST /api/pay/{id}`로 받은 거래를 **서명·전송 없이 시뮬레이션만** 한다 (`simulateTransaction`, `sigVerify: false`, `replaceRecentBlockhash: false`). 거절되면 지금과 같은 오류 표 문구("프로그램이 거절함: …"), 통과하면 결제하지 않고 "프로그램이 이 거래를 거절하지 않습니다 — 조건이 바뀌었습니다 (서버 message). 보내지 않았습니다…"를 보이고, 주문이 `pending`이면 `ready`로 돌려 정상 결제 버튼(보상 조건 비교를 거치는 경로)에서 따로 승인받게 한다.
+- 바뀐 곳: `src/web/src/lib/client/chain.ts`(`simulateUnsigned`), `src/web/src/app/tourist/pay/[orderId]/PayView.tsx`(`probe`), `src/web/src/app/api/rpc/route.ts`(`simulateTransaction` 허용 — 설정 키 `encoding`·`sigVerify`·`replaceRecentBlockhash`·`commitment`·`minContextSlot`만, `accounts` 등 거절), `src/web/scripts/smoke-probe-sim.mts`(새 점검 스크립트), 명세 [solana_pay §6·§6.1](../../spec/api/solana_pay.md), [reads §0·§7](../../spec/api/reads.md).
+- 확인 (2026-12-08, devnet 새 거래 0건):
+  - `bun run typecheck` 오류 없음, `bun run test` 10개 통과, `bun run build` 성공.
+  - `/api/rpc`: `simulateTransaction` + `accounts` 설정 → `-32602`, 설정이 배열 → `-32602`, `getLatestBlockhash`는 여전히 `-32601`.
+  - `cd src/web && node --import tsx scripts/smoke-probe-sim.mts "$PWD" http://127.0.0.1:9120 tourist_2 1796690625724000` (서버 `DEMO_SKIP_PRECHECK=true`): 예산 충분 주문 → `ok` · 3초 주문 만료 뒤 → `6001` "주문이 만료되었습니다" · 이미 결제된 주문 → `already in use`(이 주문의 `order_record`) "이미 결제된 주문입니다" · 중계로 나간 메서드는 `simulateTransaction`뿐 · 주문은 `pending` 그대로. 5줄 모두 OK.
+  - Orca 브라우저 (`localhost:9120/tourist/pay/<B 1,000 주문>`, 데모 관광객 2, 조회 응답만 `budget_short`로 고정 → 버튼을 누르는 순간 해제해 "그사이 예산 회복"을 재현): "보상 없이 결제" 제안 화면에서 거절 확인 버튼 → 서버 요청은 `POST /api/pay` 1건 + `POST /api/rpc` 1건, **`/api/demo/sign` 0건·`sendTransaction` 0건**, 화면은 안내 배너 + "1,000원 결제" 버튼(`ready`), 주문 `pending` 그대로.
+- 못 한 것: 프로그램 `6002`(예산 부족) 거절을 시뮬레이션으로 직접 보지는 않았다 (금고를 광고비 아래로 줄여야 해 devnet 상태가 바뀐다). 오류 번호 → 문구 변환은 전송 경로와 같은 `describeFailure`를 쓴다. 촬영 전 리허설에서 가게 금고를 줄인 뒤 한 번 확인한다.
+- 함정: 이 점검 중 Orca 브라우저 탭 하나가 dev 서버와 새로고침 루프에 빠져(약 0.25초마다 "Compiled → 페이지 재요청", 화면은 머리글만) 결과를 볼 수 없었다. 그 탭을 닫자 멈췄고, 새 탭에서는 같은 코드가 정상으로 그려졌다. 같은 증상이면 탭을 닫고 새로 연다.

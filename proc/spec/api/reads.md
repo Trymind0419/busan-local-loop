@@ -34,8 +34,8 @@
 
 | 항목 | 규칙 |
 |---|---|
-| 허용 메서드 | `sendTransaction`(서명된 거래 전송, preflight 켬), `getSignatureStatuses`(확정 확인), `getTransaction`(실패 로그). 그 밖은 JSON-RPC `-32601` |
-| 인자 | `params`는 1~2개 배열. 거래 문자열 2,000자 이하, 서명 문자열 100자 이하, `getSignatureStatuses`는 서명 1~10개. 틀리면 `-32602` |
+| 허용 메서드 | `sendTransaction`(서명된 거래 전송, preflight 켬), `getSignatureStatuses`(확정 확인), `getTransaction`(실패 로그), `simulateTransaction`(거절 확인 버튼 — 서명하지 않은 거래를 보내지 않고 시뮬레이션만, [solana_pay §6](solana_pay.md)). 그 밖은 JSON-RPC `-32601` |
+| 인자 | `params`는 1~2개 배열. 거래 문자열 2,000자 이하, 서명 문자열 100자 이하, `getSignatureStatuses`는 서명 1~10개. `simulateTransaction`의 설정은 객체이고 키는 `encoding`·`sigVerify`·`replaceRecentBlockhash`·`commitment`·`minContextSlot`만 받는다 (`accounts` 등은 거절). 틀리면 `-32602` |
 | 크기·묶음 | 본문 16KB 이하(넘으면 413), 묶음 1~5건(아니면 400) |
 | 빈도 | 클라이언트(터널은 `cf-connecting-ip`, 로컬은 하나)당 1분 120건. 넘으면 429 + `-32005` |
 | 시간 | upstream 15초. 넘거나 연결 실패면 502 + `-32603` "네트워크 오류입니다" |
@@ -241,6 +241,6 @@
 |---|---|
 | `/merchant` | `GET /api/merchants`(가게 A/B 전환 목록), `GET /api/merchants/{id}/dashboard`, `POST /api/orders`, `GET /api/orders/{id}`(폴링), `GET /api/orders?merchant_id=`, `POST /api/merchants/{id}/tx` → 지갑 서명 → `POST /api/rpc`(전송·확인), `GET /api/demo/platform-summary`. `demo_sign == true`(촬영 PC)일 때만: `POST /api/demo/platform-withdraw`, `POST /api/demo/tamper-attempt`(시연 3 QR 패널의 "변조 거절 확인" 버튼), 데모 서명 `POST /api/demo/sign` |
 | `/tourist` | **지갑 연결 필수** (Solana Wallet Adapter. 지갑이 주입되지 않은 휴대폰 브라우저면 [solana_pay §6](solana_pay.md)의 "여는 곳" 행과 같은 "Phantom에서 열기" 버튼). 연결한 지갑 주소가 `wallet`이다. 연결 전에는 코스 목록만 보이고 선택 토글·내 지갑 요약은 끈다. Solana Pay QR로 결제할 지갑과 **같은 지갑**으로 코스를 골라야 `on_course = true`가 된다. `GET /api/courses`, `PUT·GET /api/tourist/course`, `GET /api/tourist/{wallet}/summary` |
-| `/tourist/pay/[orderId]` | `GET /api/orders/{id}?wallet=`, `PUT /api/tourist/course`, `POST /api/pay/{id}`(`?reward=0`), 지갑 `signTransaction`(촬영 PC는 데모 서명도) + `POST /api/rpc`의 `sendTransaction`·`getSignatureStatuses`·`getTransaction`, `GET /api/orders/{id}`(확인 폴링) |
+| `/tourist/pay/[orderId]` | `GET /api/orders/{id}?wallet=`, `PUT /api/tourist/course`, `POST /api/pay/{id}`(`?reward=0`), 지갑 `signTransaction`(촬영 PC는 데모 서명도) + `POST /api/rpc`의 `sendTransaction`·`getSignatureStatuses`·`getTransaction`, `GET /api/orders/{id}`(확인 폴링). `demo_skip_precheck == true`일 때 거절 확인 버튼: `POST /api/pay/{id}` + `POST /api/rpc`의 `simulateTransaction`(서명·전송 없음) |
 | `/creator` | 화면 주소의 `?c=creator-1`로 제작자를 정한다 (없으면 `GET /api/courses` 첫 코스의 `creator.id`). `GET /api/creators/{id}/earnings` |
 | 모든 화면 (처음 한 번) | `GET /api/config`. `demo_sign == true`면 `GET /api/demo/wallets` |

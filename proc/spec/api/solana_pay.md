@@ -173,7 +173,7 @@ Phantom이 Solana Pay QR을 열지 못할 때의 **공식 예비 경로**다 (PR
 | 제출 | 화면이 `sendRawTransaction(서명된 바이트, { skipPreflight: false, preflightCommitment: "confirmed" })` |
 | 확인 | `GET /api/orders/{order_id}` 1.5초 폴링 → `status == "paid"`와 `receipt` → `SplitReceiptCard` ([orders §3.2](orders.md)) |
 | 화면 상태 | `loading` → `ready`(가게·금액·예상 보상) → `signing` → `submitted`(온체인 확인 대기) → `paid`(영수증) / `no_reward_offer`(6002·`REWARD_UNAVAILABLE`) / `rejected`(만료·이미 결제·기타) |
-| 처음 열었을 때·폴링 중 | `order.status == "paid"` → 영수증(`paid`). `"expired"` → `rejected`(만료). `reward_preview.status == "budget_short"` → `no_reward_offer`. **`no_reward_offer` 중에 미리보기가 `reward`(예산 회복)나 `off_course`로 바뀌면 `ready`로 되돌리고 "보상 결제로 바뀌었습니다 / 코스 밖 결제로 바뀌었습니다. 확인하고 결제해 주세요"를 보인다.** 폴링 응답이 순서가 뒤바뀌어 오면 옛 응답은 버린다. 결제 버튼은 두 번 눌러도 요청이 하나만 나간다. **단 `/api/config`의 `demo_skip_precheck == true`이면 세 경우 모두 "결제 시도 (거절 확인용)" 버튼을 함께 보여 주고, 누르면 `reward` 쿼리 없이 `POST /api/pay/{id}` → 서명 → 전송해 프로그램의 거절(`already in use`·`6001`·`6002`)을 아래 4번 오류 표대로 보여 준다** (시연 3, 별도 검증 1) |
+| 처음 열었을 때·폴링 중 | `order.status == "paid"` → 영수증(`paid`). `"expired"` → `rejected`(만료). `reward_preview.status == "budget_short"` → `no_reward_offer`. **`no_reward_offer` 중에 미리보기가 `reward`(예산 회복)나 `off_course`로 바뀌면 `ready`로 되돌리고 "보상 결제로 바뀌었습니다 / 코스 밖 결제로 바뀌었습니다. 확인하고 결제해 주세요"를 보인다.** 폴링 응답이 순서가 뒤바뀌어 오면 옛 응답은 버린다. 결제 버튼은 두 번 눌러도 요청이 하나만 나간다. **단 `/api/config`의 `demo_skip_precheck == true`이면 세 경우 모두 "결제 시도 (거절 확인용)" 버튼을 함께 보여 주고, 누르면 `reward` 쿼리 없이 `POST /api/pay/{id}` → 받은 거래를 서명·전송 없이 `simulateTransaction`(`sigVerify: false`, `replaceRecentBlockhash: false`)으로 **시뮬레이션만** 해서 프로그램의 거절(`already in use`·`6001`·`6002`)을 아래 4번 오류 표대로 보여 준다** (시연 3, 별도 검증 1). **시뮬레이션이 통과하면(그사이 예산 회복·코스 밖 등으로 조건이 바뀐 경우) 결제하지 않는다**: "프로그램이 이 거래를 거절하지 않습니다 — 조건이 바뀌었습니다 (서버 `message`). 보내지 않았습니다"를 보이고, 주문이 `pending`이면 `ready`로 돌려 정상 결제 버튼(보상 조건 재승인 검사를 거치는 경로)에서 따로 승인받게 한다 (ADR-015 #4) |
 | 승인 전 표시 | 가게명, 원화 결제 금액(`30,000원`), 연결 코스명, 예상 적립 포인트 또는 "보상 없음" 사유 ([orders §3](orders.md)의 `reward_preview.status`). 블록체인 용어를 쓰지 않는다 |
 
 흐름
@@ -199,12 +199,12 @@ Solana Pay QR 경로에서 `REWARD_UNAVAILABLE`을 받은 지갑은 `message`만
 ### 6.1 별도 검증 1과 만료 거절을 실제로 보이는 방법
 
 별도 검증 1 (결제 중 예산 부족)
-- **시연 스위치 (촬영 권장)**: `DEMO_SKIP_PRECHECK=true`로 두고 가게가 먼저 금고를 줄인 뒤 관광객이 결제한다 → 서버가 보상 거래를 그대로 만들고 → preflight에서 `6002`.
+- **시연 스위치 (촬영 권장)**: `DEMO_SKIP_PRECHECK=true`로 두고 가게가 먼저 금고를 줄인 뒤 관광객 화면에서 "결제 시도 (거절 확인용)"을 누른다 → 서버가 보상 거래를 그대로 만들고 → 시뮬레이션에서 `6002` (보내지 않는다). 이어서 "보상 없이 결제"로 실제 결제한다.
 - **자연스러운 경쟁 상황**: 관광객이 "결제"를 눌러 거래를 받은 뒤(사전 검사 통과) 지갑 승인 창이 떠 있는 동안 가게가 PC에서 `withdraw`로 금고를 줄인다 → 관광객 승인 → `6002`로 전체 실패 → "보상 없이 결제". **blockhash 유효 시간(약 30초) 안에** 가게 인출이 확정되고 관광객이 승인해야 해서 빠듯하다. 리허설에서 안 되면 스위치를 쓴다.
 
 시연 3의 만료 거절 (3초 주문)
 - 서버가 막는 모습: `DEMO_SKIP_PRECHECK=false`에서 3초 뒤 결제 → `ORDER_EXPIRED` 410.
-- **프로그램이 막는 모습**: `DEMO_SKIP_PRECHECK=true`에서 결제 → preflight에서 `6001`. 프로그램은 서버 시계가 아니라 **체인 시각**(`Clock`)으로 비교한다. devnet 체인 시각과 벽시계의 차이는 재지 않았으므로, QR을 만든 뒤 **10초 이상 기다렸다가** 승인한다.
+- **프로그램이 막는 모습**: `DEMO_SKIP_PRECHECK=true`에서 "결제 시도 (거절 확인용)" → 시뮬레이션에서 `6001` (보내지 않는다). 프로그램은 서버 시계가 아니라 **체인 시각**(`Clock`)으로 비교한다. devnet 체인 시각과 벽시계의 차이는 재지 않았으므로, QR을 만든 뒤 **10초 이상 기다렸다가** 승인한다.
 
 권장 숫자는 [onchain_program §9.1](../architecture/onchain_program.md).
 

@@ -12,7 +12,7 @@ import { SplitReceiptCard } from "@/components/SplitReceiptCard";
 import type { Course, OrderResponse } from "@/lib/types";
 import { api, b64ToBytes, HttpError, num, short, won } from "@/lib/client/util";
 import { useNow } from "@/lib/client/hooks";
-import { checkSignature, describeFailure, isTxFailure, sendSigned, type TxFailure } from "@/lib/client/chain";
+import { checkSignature, describeFailure, isTxFailure, sendSigned, simulateUnsigned, type TxFailure } from "@/lib/client/chain";
 
 type Phase =
   | { name: "loading" }
@@ -213,22 +213,35 @@ export function PayView({ orderId }: { orderId: string }) {
   }
 
   /**
-   * "결제 시도 (거절 확인용)" — DEMO_SKIP_PRECHECK=true일 때만. 서버 사전 검사 없이 받은 거래를 보내
-   * 프로그램의 거절(already in use · 6001 · 6002)을 그대로 보인다 (시연 3, 별도 검증 1). 화면 상태는 바꾸지 않는다.
+   * "결제 시도 (거절 확인용)" — DEMO_SKIP_PRECHECK=true일 때만. 서버 사전 검사 없이 받은 거래를 **시뮬레이션만** 해서
+   * 프로그램의 거절(already in use · 6001 · 6002)을 그대로 보인다 (시연 3, 별도 검증 1). 서명·전송은 하지 않는다.
+   * 프로그램이 받아들이면(예: 그사이 예산 회복) 결제하지 않고, 바뀐 조건을 알린 뒤 정상 결제 버튼에서 따로 승인받게 한다 (ADR-015 #4).
    */
   const [probeState, setProbeState] = useState<{ busy: boolean; text?: string; code?: number | null; ok?: boolean } | null>(null);
   async function probe() {
-    if (!signer) return;
+    if (!signer || probeState?.busy) return;
     setProbeState({ busy: true });
     try {
-      const r = await api<{ transaction: string; order_record: string }>(`/api/pay/${orderId}`, {
+      const r = await api<{ transaction: string; order_record: string; message: string }>(`/api/pay/${orderId}`, {
         method: "POST",
         json: { account: signer.address },
       });
-      const signed = await signer.sign(Transaction.from(b64ToBytes(r.transaction)));
-      const sig = await sendSigned(signed, r.order_record);
-      setLastSig(sig);
-      setProbeState({ busy: false, ok: true, text: "거절되지 않고 전송되었습니다 — 온체인 확인 중" });
+      const sim = await simulateUnsigned(r.transaction, r.order_record);
+      if (sim === "ok") {
+        const text = `프로그램이 이 거래를 거절하지 않습니다 — 조건이 바뀌었습니다 (${r.message}). 보내지 않았습니다. 결제하려면 결제 버튼에서 바뀐 내용을 확인하고 승인해 주세요`;
+        const p = phaseRef.current.name;
+        if (data?.order.status === "pending" && (p === "no_reward_offer" || p === "rejected")) {
+          // 정상 결제 버튼(보상 조건 비교를 거치는 경로)으로 돌려보낸다. 이 버튼 영역은 사라지므로 안내는 공용 배너로.
+          setProbeState(null);
+          setPhase({ name: "ready" });
+          setNotice(text);
+        } else {
+          setProbeState({ busy: false, ok: true, text });
+        }
+        await load();
+        return;
+      }
+      setProbeState({ busy: false, text: `프로그램이 거절함: ${sim.text}`, code: sim.code });
     } catch (e) {
       if (isTxFailure(e)) setProbeState({ busy: false, text: `프로그램이 거절함: ${e.text}`, code: e.code });
       else setProbeState({ busy: false, text: (e as Error).message });

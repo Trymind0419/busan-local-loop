@@ -1,5 +1,6 @@
 // 브라우저의 체인 접근 — 서버의 RPC 중계(/api/rpc)만 쓴다 (devnet RPC 키는 서버에만 있다).
-import { Connection, SendTransactionError, Transaction, type TransactionSignature } from "@solana/web3.js";
+import { Connection, SendTransactionError, Transaction, VersionedTransaction, type TransactionSignature } from "@solana/web3.js";
+import { b64ToBytes } from "./util";
 
 let conn: Connection | null = null;
 
@@ -66,6 +67,21 @@ export function failureFromError(e: unknown, orderRecord?: string): TxFailure {
   const logs = (e instanceof SendTransactionError ? e.logs : (e as { logs?: string[] })?.logs) ?? [];
   const message = e instanceof Error ? e.message : String(e);
   return describeFailure(logs ?? [], message, orderRecord);
+}
+
+/**
+ * 서명하지 않은 거래를 시뮬레이션만 한다 (서명 검증 끔, blockhash 그대로). 체인 상태는 바뀌지 않는다.
+ * 프로그램이 거절하면 그 사유(TxFailure), 받아들이면 "ok". 서명·전송 없이 프로그램 거절을 보이는 데 쓴다 (solana_pay §6).
+ */
+export async function simulateUnsigned(base64Tx: string, orderRecord?: string): Promise<"ok" | TxFailure> {
+  const vtx = VersionedTransaction.deserialize(b64ToBytes(base64Tx));
+  const res = await browserConnection().simulateTransaction(vtx, {
+    sigVerify: false,
+    replaceRecentBlockhash: false,
+    commitment: "confirmed",
+  });
+  if (res.value.err) return describeFailure(res.value.logs ?? [], JSON.stringify(res.value.err), orderRecord);
+  return "ok";
 }
 
 /** 서명된 거래를 preflight를 켜고 보낸다. 실패하면 TxFailure를 던진다. */
