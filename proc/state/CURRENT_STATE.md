@@ -2,15 +2,16 @@
 
 > 통합 담당만 고친다 (메인 폴더, 병합 뒤). 작업 브랜치의 에이전트는 이 파일을 고치지 말고 `proc/state/handoffs/`에 새 파일을 만든다 (AGENTS.md "멀티 에이전트 협업" 절).
 
-- 갱신: 2026-12-08 14:2x (오너 사전 승인으로 3f 결제 막힘 팝업과 4f 검수 결과를 `main`에 반영)
+- 갱신: 2026-12-08 19:xx (오너 지시로 공개 전 전부 병합: 3c 디자인·4c 검수 기록·이미지 계획, README 교체)
 - 예선 제출: **2026-12-09** (D-1)
 - 흐름: [agent_workflow.md](../spec/work-rules/agent_workflow.md) — Antigravity(초안) → Claude(설계) → Claude(개발) → Codex(검수)
 - 넘기는 방식: 수동(기본) 또는 Orca 오케스트레이션(선택, §4). 단계별 지시서: [`proc/plan/orchestration/`](../plan/orchestration/)
 
 ## 지금 단계
-**0~3b·3f단계 및 4a·4b·4f 검수(PASS) 완료** → **3c 소개 홈페이지·화면 디자인 진행 중** (시안 B 기준)
+**0~3c·3f단계 병합 완료** (3c는 4c 2차 재검수 🔴 1건이 남은 채 오너 지시로 병합) → **공개 저장소 올리기 · 촬영 · 제출**
 
 ## 완료
+- **공개 전 병합 (2026-12-08 19시, 오너 지시 "지금 그대로 합쳐 공개")**: `Trymind0419/claude-brand`(3c 소개 홈페이지·브랜드 「로컬 루프」·시연 화면, 병합 `27b1966`), `codex-review-claude-brand`(4c 검수 기록 `b5cc6aa`), `antigravity-images`(이미지·스토리보드 계획 `0fec1fe`), ADR-018(`de5143e`). 3c 작업자가 끝내지 못하고 남긴 수정 5개 파일은 지휘자가 `0249330`으로 커밋했다 (**Codex 재검수 안 함**: 4c 2차 🔴 "이미 결제된 주문에서 새로 실행한 거절 확인이 연결 팝업을 열지 않는다"를 고치던 중). 병합 뒤 메인에서 typecheck·테스트 **80/80**·build 통과, 공유 데모(ll-web) 정상. README를 프로젝트 소개로 바꾸고 템플릿 소개는 `docs/SPARK_harness.md`로 (`4b4edeb`). 공개 전 점검: 전체 기록에 실제 RPC 키·지갑 키·`.env`·`.keys/`·프롬프트 기록 없음
 - **3f 결제 막힘 팝업 + 4f 검수 PASS** (`Trymind0419/claude-web` `1cea001`~`831590c`, 병합 `6a8cc6b`, 검수 결과 병합 `0bfecdb`). 서버가 주문별 마지막 결제 시도를 SQLite `order_pay_attempts`에 기록하고 `GET /api/orders/{id}`에 `last_attempt`로 내보낸다 ([ADR-016](../spec/decisions/ADR-016_결제시도기록_last_attempt_결제막힘팝업.md)). 가게 QR 패널: 거절 팝업(오류 코드 18종 문구), 발급 상태 한 줄 "손님 휴대폰에 결제 내용이 떴어요", 발급 60초 뒤 미확인 팝업, https 아닌 QR 팝업. 관광객 웹 결제도 같은 팝업. Codex 검수 REJECT 2회(늦은 폴링 응답이 영수증을 되돌림 → 고친 뒤 첫 영수증 고정으로 거래 링크 누락) 끝에 최종 PASS. 타입 검사·테스트 **38**·빌드 통과, 메인에서 다시 확인. 병합 뒤 9100 서버 재시작, 거절 기록(`INSUFFICIENT_TOKEN`) 실측. [작성자 인수인계](handoffs/2026-12-08_claude_payblock.md) · [최종 확인](handoffs/2026-12-08_codex_confirm-claude-web-payblock.md)
 - **4b 웹 교차 검수 — PASS**. 웹 브랜치 `Trymind0419/claude-web`의 `8ac2dcf` 기준으로 병합 차단 결함 0건. 데모 서명 접근 제한, 보상 조건 재승인, 플랫폼 공동 서명 검증, RPC 배치와 촬영용 거절 시뮬레이션을 확인했다. 빌드·타입 검사·웹 테스트 17개 통과. [최신 최종 확인](handoffs/2026-12-08_codex_confirm-claude-web-8ac2dcf.md) · [거절 확인 브라우저 재검수](handoffs/2026-12-08_codex_rereview-claude-web-f66dc8a.md)
 - **3b 데모 웹** (`Trymind0419/claude-web`, `cd3bb21`~`8ac2dcf`). 가게·관광객·제작자 화면, Solana Pay QR·웹 결제, 스플릿 영수증과 성과 리포트를 반영했다. [작성자 인수인계](handoffs/2026-12-08_claude_web.md) · [수정·검증 기록](handoffs/2026-12-08_claude_web-fix.md)
