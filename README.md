@@ -56,6 +56,21 @@
 
 결제가 막히면(잔액 부족, 주문 만료, 연결 실패 등) 가게 화면과 결제 화면에 이유와 해결 방법을 팝업으로 보여 줍니다. Phantom은 서버가 거절한 이유를 표시하지 않기 때문입니다.
 
+## 코드 읽는 순서 (심사용)
+
+핵심 주장 하나("결제 한 건 = 가게 입금 + 광고비 배분, 함께 성공하거나 함께 실패")를 따라가는 순서입니다.
+
+| 순서 | 파일 | 볼 것 |
+|---|---|---|
+| 1 | [`src/anchor/programs/ad_vault/src/instructions/pay.rs`](src/anchor/programs/ad_vault/src/instructions/pay.rs) | `pay` 명령 하나가 가게 입금 → 금고 차감 → 40/20/40 배분 → 방문 횟수 → 주문 완료를 한 거래에서 처리 |
+| 2 | [`src/anchor/programs/ad_vault/src/math.rs`](src/anchor/programs/ad_vault/src/math.rs) | 광고비 10%와 세 몫 계산 (내림, 남는 1원 단위는 플랫폼 몫) |
+| 3 | [`src/anchor/programs/ad_vault/src/instructions/withdraw.rs`](src/anchor/programs/ad_vault/src/instructions/withdraw.rs) | 금고는 가게 지갑만 인출. 플랫폼 키는 `Unauthorized(6006)`로 거절 |
+| 4 | [`src/anchor/programs/ad_vault/src/error.rs`](src/anchor/programs/ad_vault/src/error.rs) | 오류 코드 10개 `6000~6009` (주문 만료, 금고 부족, 자기 가게 결제, 권한 없음 등) |
+| 5 | [`src/shared/tx.ts`](src/shared/tx.ts) · [`src/web/src/lib/server/pay.ts`](src/web/src/lib/server/pay.ts) | QR을 찍으면 서버가 주문을 검사하고 결제 거래를 조립해 플랫폼이 공동 서명 (Solana Pay transaction request) |
+| 6 | [`src/tests/scenario/scenario.test.ts`](src/tests/scenario/scenario.test.ts) | 시연 1~6과 거절 경우를 로컬 체인(Surfpool)에서 재현하는 시나리오 테스트 |
+
+설계 근거는 [온체인 설계](proc/spec/architecture/onchain_program.md)와 [결정 기록](proc/spec/decisions/)에 있습니다. 코드 주석과 문서는 한국어입니다.
+
 ## 폴더
 
 ```
