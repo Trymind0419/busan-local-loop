@@ -55,3 +55,31 @@ bash src/web/scripts/run.sh dev   # 작업대 APP_PORT
 # / (1440·390 스크롤), /tourist·/tourist/pay/<주문>(390), /merchant(1440), /creator(390)
 ```
 - 스크린샷: `output/design/shots/` (커밋 안 함). 목록과 뜻은 `proc/spec/design/screens.md` §3·§4
+
+---
+
+## 후속: 로컬 루프·오류 문구 (2026-12-08, 지휘자 지시 task_cbe222fd2155, 오너 승인 "그렇게 진행해줘")
+
+### 커밋
+- `34eab9d` 브랜드 이름 「참여형 경제」 → 「로컬 루프」 (ADR은 지휘자가 main에 ADR-017로 남김, 이 브랜치에는 없음)
+- `45f40cd` API 오류 응답이 HTML이면 본문 대신 연결 문구
+
+### 바뀐 파일
+- 브랜드: `src/web/public/brand/logo-wordmark.svg`·`logo-wordmark-dark.svg`·`logo-horizontal.svg`·`logo-horizontal-dark.svg` (워드마크를 「로컬 루프」로 다시 그림: 선 굵기 12, 둥근 끝, 글자 칸 100 × 100, 글자 사이 10, 낱말 사이 36. 가로 조합 viewBox 412 → 358), `logo-symbol*.svg`·`app-icon.svg` (이름표만), `src/web/src/components/Wordmark.tsx` (새: 같은 선을 글자색으로, 홈페이지 메뉴줄), `components/TopBar.tsx` (로고 93 × 26, alt·aria-label), `components/landing/Landing.tsx`·`landing.css` (메뉴줄 워드마크, 꼬리말 "로컬 루프는"), `app/layout.tsx`·`app/page.tsx` (메타 제목), `src/web/package.json` (설명), `proc/spec/design/brand.md` (이름·뜻, 토큰 이름 `로컬 루프 테스트`, 기호 `LOOP`·대안 `LLOOP`), `proc/spec/design/screens.md` (워드마크 부품 줄)
+- 오류 문구: `src/web/src/lib/client/util.ts` (`toHttpError`·`SERVER_UNREACHABLE`·`UNREACHABLE_MESSAGE`·`isGatewayStatus`, fetch 실패 → status 0), `src/web/src/lib/client/chain.ts` (`isUnreachableMessage`, `describeFailure`가 로그·오류 번호 없는 HTML·게이트웨이·네트워크 오류를 연결 문구로), `src/web/src/app/merchant/MerchantView.tsx` (성과 칸 오류 줄 여백), `src/web/tests/api-error.test.ts` (새, 9개)
+
+### 확인 결과
+- `grep -rn "참여형 경제" src/web proc/spec/design` → 0줄 (`output/` 원본 시안은 그대로)
+- `cd src/web && bun run typecheck && bun run test && bun run build` → 통과, 테스트 47개 (38 + 새 9)
+- 브라우저에서 `fetch`를 바꿔 502 Cloudflare HTML을 돌려주게 하고 확인: 가게 화면은 성과 칸에 "서버에 잠시 연결할 수 없어요…" 한 줄, 숫자·표는 마지막 값 그대로. 관광객 결제 버튼은 팝업 "결제가 진행되지 않았습니다 / 연결 문구 / SERVER_UNREACHABLE"과 거절 줄 + 다시 시도. HTML 없음
+- 영수증 유지(확인만, 코드 변경 없음): `usePolling`은 오류 때 마지막 data를 지우지 않는다. 가게 QR 패널의 첫 영수증 고정은 `payWatch`(poll.data가 있을 때만 반영) 그대로. PayView는 data가 있으면 오류 줄을 숨기고 paid 상태를 유지한다
+
+### 스크린샷 (`output/design/shots/`, 커밋 안 함)
+- 워드마크: `loop-landing-1440-top.png`(어두운 메뉴줄), `loop-landing-1440-light.png`(밝은 메뉴줄), `loop-merchant-1440.png`(시연 헤더), `loop-landing-390-top.png`, `loop-landing-390-light.png`, `loop-tourist-390.png`
+- 오류 문구: `loop-err-merchant-502.png`, `loop-err-pay-502.png`
+
+### 못 한 것·결정할 것
+- 토큰 아이콘(`token-icon.svg`·PNG)의 가운데 글자 「참」은 옛 이름에서 왔다. 지시대로 그대로 두었다. 토큰 메타데이터를 붙이기 전에 새 글자로 다시 그릴지 정해야 한다 (brand.md §8)
+- `src/web`·`proc/spec/design` 밖(다른 명세·발표 자료·README 등)의 「참여형 경제」는 이 작업 범위 밖이라 손대지 않았다
+- 연결 오류 팝업은 `payBlock.ts`의 기본 문구("결제가 진행되지 않았습니다")를 쓴다. `POST /api/pay`가 닿지 못한 경우엔 맞는 말이다. `payBlock.ts`의 `PAY_BLOCK_COPY`는 서버 오류 코드 전용 타입이라 새 코드를 넣지 않았다
+- 이 작업대 DB에 2,000원 주문 하나(끝 748000)를 더 만들었다 (결제 요청은 브라우저에서 가짜 502로 막아 서명·전송 없음). devnet 거래 0건
