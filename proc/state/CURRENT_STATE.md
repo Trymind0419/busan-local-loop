@@ -2,15 +2,16 @@
 
 > 통합 담당만 고친다 (메인 폴더, 병합 뒤). 작업 브랜치의 에이전트는 이 파일을 고치지 말고 `proc/state/handoffs/`에 새 파일을 만든다 (AGENTS.md "멀티 에이전트 협업" 절).
 
-- 갱신: 2026-12-08 (오너 승인으로 3b 데모 웹과 4b 검수 결과를 `main`에 반영, 지휘자가 촬영 주의·🟡 후속 보강)
+- 갱신: 2026-12-08 14:2x (오너 사전 승인으로 3f 결제 막힘 팝업과 4f 검수 결과를 `main`에 반영)
 - 예선 제출: **2026-12-09** (D-1)
 - 흐름: [agent_workflow.md](../spec/work-rules/agent_workflow.md) — Antigravity(초안) → Claude(설계) → Claude(개발) → Codex(검수)
 - 넘기는 방식: 수동(기본) 또는 Orca 오케스트레이션(선택, §4). 단계별 지시서: [`proc/plan/orchestration/`](../plan/orchestration/)
 
 ## 지금 단계
-**0~3b단계 및 4a·4b 검수(PASS) 완료** → **3c 브랜드·화면 시안 진행 중**
+**0~3b·3f단계 및 4a·4b·4f 검수(PASS) 완료** → **3c 소개 홈페이지·화면 디자인 진행 중** (시안 B 기준)
 
 ## 완료
+- **3f 결제 막힘 팝업 + 4f 검수 PASS** (`Trymind0419/claude-web` `1cea001`~`831590c`, 병합 `6a8cc6b`, 검수 결과 병합 `0bfecdb`). 서버가 주문별 마지막 결제 시도를 SQLite `order_pay_attempts`에 기록하고 `GET /api/orders/{id}`에 `last_attempt`로 내보낸다 ([ADR-016](../spec/decisions/ADR-016_결제시도기록_last_attempt_결제막힘팝업.md)). 가게 QR 패널: 거절 팝업(오류 코드 18종 문구), 발급 상태 한 줄 "손님 휴대폰에 결제 내용이 떴어요", 발급 60초 뒤 미확인 팝업, https 아닌 QR 팝업. 관광객 웹 결제도 같은 팝업. Codex 검수 REJECT 2회(늦은 폴링 응답이 영수증을 되돌림 → 고친 뒤 첫 영수증 고정으로 거래 링크 누락) 끝에 최종 PASS. 타입 검사·테스트 **38**·빌드 통과, 메인에서 다시 확인. 병합 뒤 9100 서버 재시작, 거절 기록(`INSUFFICIENT_TOKEN`) 실측. [작성자 인수인계](handoffs/2026-12-08_claude_payblock.md) · [최종 확인](handoffs/2026-12-08_codex_confirm-claude-web-payblock.md)
 - **4b 웹 교차 검수 — PASS**. 웹 브랜치 `Trymind0419/claude-web`의 `8ac2dcf` 기준으로 병합 차단 결함 0건. 데모 서명 접근 제한, 보상 조건 재승인, 플랫폼 공동 서명 검증, RPC 배치와 촬영용 거절 시뮬레이션을 확인했다. 빌드·타입 검사·웹 테스트 17개 통과. [최신 최종 확인](handoffs/2026-12-08_codex_confirm-claude-web-8ac2dcf.md) · [거절 확인 브라우저 재검수](handoffs/2026-12-08_codex_rereview-claude-web-f66dc8a.md)
 - **3b 데모 웹** (`Trymind0419/claude-web`, `cd3bb21`~`8ac2dcf`). 가게·관광객·제작자 화면, Solana Pay QR·웹 결제, 스플릿 영수증과 성과 리포트를 반영했다. [작성자 인수인계](handoffs/2026-12-08_claude_web.md) · [수정·검증 기록](handoffs/2026-12-08_claude_web-fix.md)
 - **4a Codex 교차 검수 — PASS** (브랜치 `Trymind0419/codex-review-program`, 커밋 `5704a0b`, Codex GPT-6.2-Sol xhigh): 🔴 0건. 로컬 Surfpool 시나리오 20/20, Rust 7/7, TS 26/26, SBPF v3 첫 결제 66,729 CU, 미확인이던 오류 `3010`·`3012`·`4100`·`2006`·`2003` 관측. devnet 거래 0건. 결과: [2026-12-08_codex_review-claude-program.md](handoffs/2026-12-08_codex_review-claude-program.md)
@@ -67,16 +68,19 @@
 - **후속 (🟡 4a 개선 권장, 마감 뒤)**: ① 금액 변경 거절 시험에서 로컬 서명 오류와 RPC 오류 구분 ② 체인에서 실패한 거래의 롤백(잔액·신규 PDA) 검증 ③ 로컬 시나리오 시작 때 루프백 RPC·localnet 확인 (devnet 촬영 상태 보호 — 가장 먼저)
 
 ## 다음 할 일
-1. **3c 브랜드·화면 시안**을 진행하고 검수한다. [3c 지시서](../plan/orchestration/3c_claude_brand.md)
+1. **3c 소개 홈페이지·화면 디자인**을 진행하고 검수한다. [3c 지시서](../plan/orchestration/3c_claude_design.md) (기준: `output/design/concept-b/`). 3f가 병합됐으므로 시연 화면 손대기 전 `git merge main`, `PayBlockDialog`·`pay-block.css`는 새 디자인으로 다듬기만
 2. **촬영 준비**. 촬영 작업대에서 새 출연진으로 devnet을 초기화한 뒤 정상 결제와 거절 장면을 리허설한다. [촬영·리셋 인수인계](handoffs/2026-12-08_claude_web.md)
    - devnet 끝 상태: 시연 1~6을 이미 돌려 관광객 1 토큰 0, 가게 A·관광객 방문 기록이 남았다 → 촬영 전 `cd src && bun run demo:reset -- --new-cast --cluster devnet` 필수 (오너 Account 1에는 시험용 SOL 0.2·토큰 15,000을 보냈고 2,000 결제 1건. 12:3x 오너 요청으로 플랫폼 키가 SOL 1.0·토큰 500,000을 더 보냄 → SOL 1.20·토큰 513,000, platform SOL 2.74 남음 — [거래](https://explorer.solana.com/tx/OWNER_TX_HIDDEN?cluster=devnet). 리셋은 Account 1을 건드리지 않는다)
    - **리허설 (2026-12-08 11:15~11:22, 지휘자, 메인 폴더 `localhost:9100`, `DEMO_SKIP_PRECHECK=true`)**: `demo:reset --new-cast --cluster devnet` 첫 devnet 실행 성공 (cast_epoch 1, 커밋 `3929163`, 옛 키는 `.keys/archive/20261208-021512/`). 이어서 시연 1~6을 데모 서명으로 모두 통과: 1 예치 100,000 · 2 30,000 → 1,200/600/1,200 신규 ([거래](https://explorer.solana.com/tx/2MHaCfvetbF7mrPB7k8HmJzUo3CPQnUEhxMycGDccF5fBaKrYYpR6vTR8FNzHK5ypbztDEFW6LxSD9PWGVN79Py3?cluster=devnet)) · 3 변조 "공동 서명 검증 실패", 3초 주문 "프로그램이 거절함 6001" · 4 5,000 → 200/100/200 재방문 2회차 · 5 플랫폼 키 `6006` 거절(누적 1,400 그대로) 뒤 가게 전액 96,500 인출 · 6 금고 0이면 A 추천 제외 → 3,000 예치로 복귀 · 제작자 화면 1,400원 2건. 서버 오류 로그 0
    - **리허설에서 찾은 것**: 시연 3 "같은 QR 재결제"를 관광객 1로 하면 잔액(10,000 < 30,000) 때문에 "결제 토큰이 부족합니다"가 먼저 나온다 → 촬영은 별도 소액 주문(예: 관광객 2·1,000원)을 결제한 뒤 그 주문으로 재결제 거절을 찍는다. 가게 B 금고는 49,800 (오너 Phantom 2,000 결제 영향, seed 50,000과 200 차이)
    - 리허설로 devnet 상태가 다시 쌓였다 → **촬영 직전에 `demo:reset --new-cast --cluster devnet`을 한 번 더** 돌린다. 키가 바뀌므로 각 작업대의 `.keys/` 사본은 낡는다 (촬영은 메인 폴더에서)
    - 촬영 주의 (4b 재검수): 결제 영수증이 뜬 뒤에 녹화 구간을 잡는다. 제작자 화면은 가게 QR 패널에서 영수증을 확인한 다음 연다. 시연 3의 같은 QR 재결제는 서버 거절(`409 ORDER_ALREADY_PAID`)로 보이고, 프로그램 거절 장면은 `DEMO_SKIP_PRECHECK=true`와 별도 소액 주문으로 찍는다
+   - **3f 팝업 촬영 주의**: `DEMO_SKIP_PRECHECK=true`의 "결제 시도 (거절 확인용)"도 결제 시도로 기록된다 → 시연 5·6 거절 장면을 찍을 때 가게 화면에 "승인을 기다리는 중"·60초 팝업이 뜰 수 있으니 닫거나 가게 화면을 함께 찍지 않는다. 터널 없이 localhost로만 시연하면 QR마다 https 팝업 → "PC에서만 시연"으로 끈다. 병합 뒤 휴대폰 Phantom으로 잔액 부족 QR을 한 번 찍어 가게 팝업을 실기기로 확인할 것 (아직 안 함)
+   - **결제할 수 있는 지갑**: 저희 결제 토큰(`6bLE…WFjZp`, 플랫폼 키만 발행, 전송 제한 없음)이 있는 devnet 지갑이면 누구나. SOL만 있으면 `NO_TOKEN_ACCOUNT`로 거절된다. 다른 사람이 찍게 하려면 오너 Phantom "보내기" 또는 플랫폼 키로 토큰을 보낸다. 관광객 1 지금 잔액 5,000 (리셋 전)
    - Phantom: 서버 4xx의 `message`를 보여 주지 않고 고정 문구만 띄운다. 승인 화면에 결제 토큰이 "Unknown"으로 보인다(민트 메타데이터 없음 — 3c 토큰 이름·아이콘 제안 뒤 체인 작업 여부 결정). 터널 도메인에는 "This domain is new" 배너가 뜬다
    - **휴대폰으로 QR을 찍으려면 터널이 먼저다** (2026-12-08 12:2x 재발 확인): 서버를 그냥 켜고 `localhost`로 가게 화면을 열면 QR에 `solana:http://127.0.0.1:9100/...`가 들어가 휴대폰이 접속하지 못하고 Phantom이 아무 반응을 하지 않는다. 순서: ① `CLOUDFLARED=<경로> bash src/web/scripts/tunnel.sh` → `https://*.trycloudflare.com` 주소 확인 ② `PUBLIC_BASE_URL=<그 주소> DEMO_SKIP_PRECHECK=true bash src/web/scripts/run.sh dev`(또는 `start`) ③ 가게 화면은 `localhost`로 열어 데모 서명을 그대로 쓰고, QR 아래 주소가 `solana:https://…`인지 확인. 터널 주소는 실행마다 바뀌므로 터널을 다시 켜면 웹도 다시 켠다. cloudflared 바이너리는 저장소에 없다 (3b 작업 때 받은 것을 쓰거나 새로 받는다)
-- **후속 (🟡 4b, 디자인 구현 때 함께)**: ① `/api/rpc` 오류 JSON의 URL 가림(`scrub`)이 이스케이프를 깨뜨림 ② `smoke-demo-sign.mjs` 상대 경로 실행 실패 ③ 가게 QR 패널 폴링 순서 보호 ④ 실패한 이번 제출과 기존 영수증 구분 표시 ⑤ 제작자 건별 목록 즉시 일치
+- **후속 (🟡 4f, 마감 뒤)**: 결제 시도 기록이 SQLite 잠금에 걸리면 결제 응답이 최대 3초 늦다 (`api/pay/[id]/route.ts:32·35`, `db.ts:172`). `last_attempt`는 공개 API라 실서비스는 가게 인증 뒤에만 (검토 필요)
+- **후속 (🟡 4b, 디자인 구현 때 함께)**: ① `/api/rpc` 오류 JSON의 URL 가림(`scrub`)이 이스케이프를 깨뜨림 ② `smoke-demo-sign.mjs` 상대 경로 실행 실패 ③ ~~가게 QR 패널 폴링 순서 보호~~ (3f에서 `usePolling` 요청 번호로 해결) ④ 실패한 이번 제출과 기존 영수증 구분 표시 ⑤ 제작자 건별 목록 즉시 일치
 
 ## 설계 선택지 (2단계에서 확정 — [ADR-013](../spec/decisions/ADR-013_온체인설계확정_계정형태_register_creator_리셋_order_id.md))
 - 정산 대기·포인트 재원·금고 토큰 계정: **PDA 토큰 계정** (`["creator_token", creator]`, `["point_reserve"]`, `["vault_token", merchant]`). 플랫폼 몫은 플랫폼 지갑 ATA
