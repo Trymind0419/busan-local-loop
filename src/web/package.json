@@ -1,0 +1,31 @@
+{
+  "name": "web",
+  "private": true,
+  "version": "0.1.0",
+  "description": "참여형 경제 데모 웹 (3b) — 가게·관광객·제작자 화면과 Solana Pay API. src/shared의 IDL·주소·거래 조립을 그대로 쓴다.",
+  "scripts": {
+    "dev": "bash scripts/run.sh dev",
+    "build": "bash scripts/run.sh build",
+    "start": "bash scripts/run.sh start",
+    "tunnel": "bash scripts/tunnel.sh",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@anchor-lang/core": "1.1.2",
+    "@solana/wallet-adapter-base": "0.9.28",
+    "@solana/wallet-adapter-react": "0.15.40",
+    "@solana/wallet-adapter-react-ui": "0.9.40",
+    "@solana/web3.js": "1.98.4",
+    "next": "16.4.6",
+    "qrcode": "1.5.4",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "24.0.0",
+    "@types/qrcode": "1.5.6",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "typescript": "5.9.3"
+  }
+}

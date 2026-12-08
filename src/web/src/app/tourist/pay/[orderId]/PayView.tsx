@@ -1,0 +1,325 @@
+"use client";
+// 관광객 결제 확인·승인 (/tourist/pay/[orderId]) — 웹 결제 QR 폴백 계약 (solana_pay §6).
+// 같은 POST /api/pay/{id}로 거래를 받아 지갑에 서명만 받고(signTransaction), 화면이 preflight를 켜고 보낸다.
+// 그래서 프로그램 오류(6001·6002·already in use)를 직접 받아 "보상 없음" 재승인으로 바꿀 수 있다.
+import Link from "next/link";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Transaction } from "@solana/web3.js";
+import { TopBar } from "@/components/TopBar";
+import { WalletBar } from "@/components/WalletBar";
+import { useAppConfig, useSigner } from "@/components/Providers";
+import { SplitReceiptCard } from "@/components/SplitReceiptCard";
+import type { Course, OrderResponse } from "@/lib/types";
+import { api, b64ToBytes, HttpError, num, short, won } from "@/lib/client/util";
+import { useNow } from "@/lib/client/hooks";
+import { checkSignature, describeFailure, isTxFailure, sendSigned, type TxFailure } from "@/lib/client/chain";
+
+type Phase =
+  | { name: "loading" }
+  | { name: "ready" }
+  | { name: "signing"; note?: string }
+  | { name: "submitted"; sig: string }
+  | { name: "paid" }
+  | { name: "no_reward_offer"; reason: string }
+  | { name: "rejected"; text: string; retry: boolean };
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+export function PayView({ orderId }: { orderId: string }) {
+  const { config } = useAppConfig();
+  const { signer, demoKey, setDemoKey, demoChoices } = useSigner("tourist");
+  const wallet = signer?.address ?? null;
+  const [data, setData] = useState<OrderResponse | null>(null);
+  const [loadErr, setLoadErr] = useState<string | null>(null);
+  const [phase, setPhase] = useState<Phase>({ name: "loading" });
+  const [lastSig, setLastSig] = useState<string | null>(null);
+  const [course, setCourse] = useState<Course | null>(null);
+  const [courseBusy, setCourseBusy] = useState(false);
+  const phaseRef = useRef(phase);
+  phaseRef.current = phase;
+  const now = useNow();
+
+  const load = useCallback(async () => {
+    try {
+      const r = await api<OrderResponse>(`/api/orders/${orderId}${wallet ? `?wallet=${wallet}` : ""}`);
+      setData(r);
+      setLoadErr(null);
+      return r;
+    } catch (e) {
+      setLoadErr((e as Error).message);
+      return null;
+    }
+  }, [orderId, wallet]);
+
+  // 처음 열었을 때·지갑이 바뀔 때·1.5초마다 (Solana Pay QR로 다른 데서 결제돼도 여기서 확인된다)
+  useEffect(() => {
+    void load();
+    const t = setInterval(() => void load(), 1500);
+    return () => clearInterval(t);
+  }, [load]);
+
+  useEffect(() => {
+    api<{ courses: Course[] }>("/api/courses")
+      .then((r) => setCourse(r.courses[0] ?? null))
+      .catch(() => setCourse(null));
+  }, []);
+
+  // 조회 결과로 화면 상태를 정한다 (진행 중인 서명·전송은 건드리지 않는다).
+  useEffect(() => {
+    if (!data) return;
+    const p = phaseRef.current.name;
+    if (data.order.status === "paid" && data.receipt) {
+      setPhase({ name: "paid" });
+      return;
+    }
+    if (p === "signing" || p === "submitted" || p === "paid") return;
+    if (data.order.status === "expired") {
+      setPhase({ name: "rejected", text: "주문이 만료되었습니다. 가게에서 새 주문을 만들어 주세요", retry: false });
+      return;
+    }
+    if (p === "rejected" || p === "no_reward_offer") return;
+    if (data.reward_preview?.status === "budget_short") {
+      setPhase({ name: "no_reward_offer", reason: "광고 예산 부족 — 보상 없음" });
+      return;
+    }
+    if (p === "loading") setPhase({ name: "ready" });
+  }, [data]);
+
+  async function selectCourse(courseId: string | null) {
+    if (!wallet) return;
+    setCourseBusy(true);
+    try {
+      await api("/api/tourist/course", { method: "PUT", json: { wallet, course_id: courseId } });
+      if (phaseRef.current.name === "no_reward_offer" || phaseRef.current.name === "rejected") setPhase({ name: "ready" });
+      await load();
+    } finally {
+      setCourseBusy(false);
+    }
+  }
+
+  function failTo(f: TxFailure) {
+    if (f.kind === "budget") setPhase({ name: "no_reward_offer", reason: "광고 예산 부족 — 보상 없음" });
+    else if (f.kind === "already_paid" || f.kind === "expired") setPhase({ name: "rejected", text: f.text, retry: false });
+    else setPhase({ name: "rejected", text: f.code ? `${f.text} (오류 ${f.code})` : f.text, retry: true });
+  }
+
+  /** 결제: POST → 서명만 → preflight 켜고 전송 → 온체인 확인 (최대 60초). blockhash가 지나면 한 번 새 거래로 다시 묻는다. */
+  async function pay(rewardZero: boolean, attempt = 0) {
+    if (!signer || !data) return;
+    setPhase({ name: "signing", note: attempt ? "승인 시간이 지나 새 거래로 다시 묻습니다" : undefined });
+    setProbeState(null);
+    let orderRecord: string | undefined;
+    try {
+      const r = await api<{ transaction: string; message: string; order_record: string }>(
+        `/api/pay/${orderId}${rewardZero ? "?reward=0" : ""}`,
+        { method: "POST", json: { account: signer.address } },
+      );
+      orderRecord = r.order_record;
+      const tx = Transaction.from(b64ToBytes(r.transaction));
+      let signed: Transaction;
+      try {
+        signed = await signer.sign(tx);
+      } catch (e) {
+        const msg = (e as Error).message ?? String(e);
+        if (msg === "WALLET_CHANGED") {
+          setPhase({ name: "rejected", text: "지갑이 거래를 바꿨습니다 — 보내지 않았습니다", retry: true });
+        } else {
+          setPhase({ name: "rejected", text: describeFailure([], msg).kind === "user_rejected" ? "지갑에서 승인을 취소했습니다" : `서명 실패: ${msg}`, retry: true });
+        }
+        return;
+      }
+      const sig = await sendSigned(signed, orderRecord);
+      setLastSig(sig);
+      setPhase({ name: "submitted", sig });
+      const until = Date.now() + 60_000;
+      while (Date.now() < until) {
+        await sleep(1500);
+        const o = await load();
+        if (o?.order.status === "paid" && o.receipt) {
+          setPhase({ name: "paid" });
+          return;
+        }
+        const st = await checkSignature(sig, orderRecord).catch(() => null);
+        if (st && st !== "ok") {
+          failTo(st);
+          return;
+        }
+      }
+      setPhase({ name: "rejected", text: "거래가 확정되지 않았습니다. 다시 시도해 주세요", retry: true });
+    } catch (e) {
+      if (e instanceof HttpError) {
+        if (e.code === "REWARD_UNAVAILABLE") setPhase({ name: "no_reward_offer", reason: "광고 예산 부족 — 보상 없음" });
+        else if (e.code === "ORDER_EXPIRED" || e.code === "ORDER_ALREADY_PAID") setPhase({ name: "rejected", text: e.message, retry: false });
+        else setPhase({ name: "rejected", text: e.message, retry: true });
+        return;
+      }
+      if (isTxFailure(e)) {
+        if (e.kind === "blockhash" && attempt === 0 && data.order.status === "pending") return pay(rewardZero, 1);
+        failTo(e);
+        return;
+      }
+      setPhase({ name: "rejected", text: (e as Error).message, retry: true });
+    }
+  }
+
+  /**
+   * "결제 시도 (거절 확인용)" — DEMO_SKIP_PRECHECK=true일 때만. 서버 사전 검사 없이 받은 거래를 보내
+   * 프로그램의 거절(already in use · 6001 · 6002)을 그대로 보인다 (시연 3, 별도 검증 1). 화면 상태는 바꾸지 않는다.
+   */
+  const [probeState, setProbeState] = useState<{ busy: boolean; text?: string; code?: number | null; ok?: boolean } | null>(null);
+  async function probe() {
+    if (!signer) return;
+    setProbeState({ busy: true });
+    try {
+      const r = await api<{ transaction: string; order_record: string }>(`/api/pay/${orderId}`, {
+        method: "POST",
+        json: { account: signer.address },
+      });
+      const signed = await signer.sign(Transaction.from(b64ToBytes(r.transaction)));
+      const sig = await sendSigned(signed, r.order_record);
+      setLastSig(sig);
+      setProbeState({ busy: false, ok: true, text: "거절되지 않고 전송되었습니다 — 온체인 확인 중" });
+    } catch (e) {
+      if (isTxFailure(e)) setProbeState({ busy: false, text: `프로그램이 거절함: ${e.text}`, code: e.code });
+      else setProbeState({ busy: false, text: (e as Error).message });
+    }
+  }
+
+  const o = data?.order;
+  const rp = data?.reward_preview;
+  const remain = o ? Math.max(0, o.expires_at - now) : 0;
+  const skip = Boolean(config?.demo_skip_precheck);
+  const busy = phase.name === "signing" || phase.name === "submitted";
+  const selectedCourse = rp?.course_id ?? null;
+
+  return (
+    <main className="page narrow">
+      <TopBar active="tourist" />
+      {loadErr && !data && <div className="banner bad">{loadErr}</div>}
+      {o && (
+        <section className="card stack" data-testid="pay-card">
+          <div className="spread">
+            <div>
+              <div className="muted small">결제할 가게</div>
+              <h1 data-testid="pay-merchant">{o.merchant_name}</h1>
+            </div>
+            <div className="stack" style={{ alignItems: "flex-end", gap: 2 }}>
+              <span className="muted small">주문 {o.order_id.slice(-6)}</span>
+              {o.status === "pending" && remain > 0 && <span className="timer small">{Math.floor(remain / 60)}:{String(remain % 60).padStart(2, "0")} 남음</span>}
+            </div>
+          </div>
+          <div className="pay-amount" data-testid="pay-amount">
+            {won(o.amount)}
+          </div>
+
+          <WalletBar signer={signer} demoKey={demoKey} setDemoKey={setDemoKey} demoChoices={demoChoices} hint="결제할 지갑을 연결하세요" />
+
+          {wallet && rp && phase.name !== "paid" && (
+            <div className="stack">
+              <div className="spread">
+                <span>
+                  연결 코스: <b>{rp.course_title ?? "선택 안 함"}</b>
+                </span>
+                {course && (
+                  <button
+                    className="btn ghost small"
+                    disabled={courseBusy || busy}
+                    onClick={() => selectCourse(selectedCourse ? null : course.id)}
+                    data-testid="pay-course-toggle"
+                  >
+                    {selectedCourse ? "코스 해제" : `${course.title} 선택`}
+                  </button>
+                )}
+              </div>
+              {rp.status === "reward" && (
+                <div className="banner ok" data-testid="reward-preview">
+                  예상 적립 포인트 {num(rp.point_share)}
+                  <span className="small">결제액의 2% · 가게 금고 광고비 {won(rp.ad_fee)}에서 나뉩니다 (확정 값은 온체인 기록)</span>
+                </div>
+              )}
+              {rp.status === "off_course" && (
+                <div className="banner info" data-testid="reward-preview">
+                  코스 밖 결제: 보상 없음<span className="small">가게는 결제액 전액을 받고, 광고비는 0원입니다</span>
+                </div>
+              )}
+              {rp.status === "budget_short" && phase.name !== "no_reward_offer" && <div className="banner warn" data-testid="reward-preview">광고 예산 부족 — 보상 없음</div>}
+            </div>
+          )}
+
+          {/* 상태별 동작 */}
+          {phase.name === "loading" && <div className="muted"><span className="spin" /> 불러오는 중…</div>}
+
+          {phase.name === "ready" && (
+            <button className="btn block" disabled={!signer} onClick={() => pay(false)} data-testid="pay-btn">
+              {signer ? `${won(o.amount)} 결제` : "지갑을 연결하세요"}
+            </button>
+          )}
+
+          {phase.name === "signing" && (
+            <div className="banner info">
+              <span className="spin" /> 지갑에서 승인해 주세요 (약 30초 안에){phase.note ? ` — ${phase.note}` : ""}
+            </div>
+          )}
+
+          {phase.name === "submitted" && (
+            <div className="banner info" data-testid="submitted">
+              <span className="spin" /> 온체인 확인 중… <span className="small">확인되기 전에는 성공으로 표시하지 않습니다 · 거래 {short(phase.sig)}</span>
+            </div>
+          )}
+
+          {phase.name === "no_reward_offer" && (
+            <div className="stack" data-testid="no-reward-offer">
+              <div className="banner warn">
+                {phase.reason}
+                <span className="small">가게 광고 예산이 이번 광고비({won(rp?.ad_fee ?? null)})보다 적습니다. 보상 없이 결제하면 가게는 전액을 받습니다.</span>
+              </div>
+              <button className="btn block warn" disabled={!signer} onClick={() => pay(true)} data-testid="pay-no-reward-btn">
+                보상 없이 결제
+              </button>
+            </div>
+          )}
+
+          {phase.name === "rejected" && (
+            <div className="stack" data-testid="rejected">
+              <div className="banner bad">{phase.text}</div>
+              {phase.retry && o.status === "pending" && (
+                <button className="btn block ghost" disabled={!signer} onClick={() => pay(false)}>
+                  다시 시도
+                </button>
+              )}
+            </div>
+          )}
+
+          {phase.name === "paid" && data?.receipt && (
+            <div className="stack" data-testid="paid">
+              <div className="banner ok">결제 완료 — 온체인 주문 기록으로 확인했습니다</div>
+              <SplitReceiptCard receipt={data.receipt} viewer="tourist" />
+              <Link className="btn ghost" href="/tourist">
+                내 포인트 보기
+              </Link>
+            </div>
+          )}
+
+          {skip && signer && (phase.name === "rejected" || phase.name === "no_reward_offer" || phase.name === "paid") && (
+            <div className="stack">
+              <button className="btn bad" onClick={probe} disabled={probeState?.busy} data-testid="pay-attempt-btn">
+                {probeState?.busy ? <span className="spin" /> : null} 결제 시도 (거절 확인용)
+              </button>
+              {probeState?.text && (
+                <div className={`banner ${probeState.ok ? "warn" : "bad"}`} data-testid="probe-result">
+                  {probeState.text}
+                  {probeState.code ? <span className="small">오류 번호 {probeState.code}</span> : null}
+                </div>
+              )}
+            </div>
+          )}
+          {lastSig && phase.name !== "paid" && config && (
+            <a className="small" href={config.explorer.tx.replace("{sig}", lastSig)} target="_blank" rel="noreferrer">
+              보낸 거래 보기 ↗
+            </a>
+          )}
+        </section>
+      )}
+    </main>
+  );
+}

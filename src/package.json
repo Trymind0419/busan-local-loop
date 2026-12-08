@@ -4,6 +4,7 @@
   "version": "0.1.0",
   "type": "module",
   "description": "ad_vault 프로그램의 공용 코드·시드 스크립트·테스트 (3a). 웹(3b)은 src/web에서 workspaces로 추가한다.",
+  "workspaces": ["web"],
   "scripts": {
     "localnet:up": "bash scripts/localnet.sh up",
     "localnet:down": "bash scripts/localnet.sh down",
