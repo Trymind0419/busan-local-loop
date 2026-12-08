@@ -117,6 +117,34 @@ test("(다) 60초 경계: 59초에 새 시도(거절)가 오면 이전 발급의
   assert.equal(timeoutValid(w, 1, T0 + 60), false);
 });
 
+test("링크 없는 paid → 링크 있는 paid → 늦은 pending: 거래 링크·금고 잔액이 생기고 유지된다", () => {
+  const paidWith = (receipt: Partial<Receipt>): OrderResponse => {
+    const r = resp("paid", { seq: 1, kind: "issued" });
+    return { ...r, receipt: { ...r.receipt!, ...receipt } };
+  };
+  const sig = "5sig";
+  const early = paidWith({ tx_signature: null, explorer_url: null, vault_balance_after: null });
+  const full = paidWith({ tx_signature: sig, explorer_url: `https://explorer/tx/${sig}`, vault_balance_after: 49_600 });
+  let { w } = run([
+    [resp("pending", { seq: 1, kind: "issued" }), T0],
+    [early, T0 + 3],
+  ]);
+  assert.equal(viewOf(w)?.receipt?.explorer_url, null, "처음에는 거래 확인 중");
+  ({ w } = run([[full, T0 + 5]], w));
+  assert.equal(viewOf(w)?.receipt?.explorer_url, `https://explorer/tx/${sig}`, "다음 paid에서 링크가 생긴다");
+  assert.equal(viewOf(w)?.receipt?.tx_signature, sig);
+  assert.equal(viewOf(w)?.receipt?.vault_balance_after, 49_600);
+  ({ w } = run([[resp("pending", { seq: 1, kind: "issued" }), T0 + 70]], w));
+  assert.equal(statusOf(w, T0 + 70), "paid", "늦은 pending으로 되돌아가지 않는다");
+  assert.equal(viewOf(w)?.receipt?.explorer_url, `https://explorer/tx/${sig}`, "링크 유지");
+  assert.equal(viewOf(w)?.receipt?.vault_balance_after, 49_600, "금고 잔액 유지");
+  // 순서가 뒤바뀌어 링크 없는 paid가 늦게 와도 이미 채워진 값을 null로 덮어쓰지 않는다
+  ({ w } = run([[early, T0 + 72]], w));
+  assert.equal(viewOf(w)?.receipt?.explorer_url, `https://explorer/tx/${sig}`, "null로 덮어쓰지 않는다");
+  assert.equal(viewOf(w)?.receipt?.vault_balance_after, 49_600);
+  assert.equal(timeoutDue(w, T0 + 72), null);
+});
+
 test("다른 주문의 응답은 무시하고, 응답 전에는 상태가 없다", () => {
   const w0 = newWatch(ORDER);
   assert.equal(statusOf(w0, T0), null);

@@ -11,7 +11,7 @@ export interface OrderWatch {
   orderId: string;
   /** 마지막으로 반영한 응답 */
   latest: OrderResponse | null;
-  /** 처음 본 paid 응답 (영수증 포함). 한 번 채워지면 바뀌지 않는다 */
+  /** paid 응답 (영수증 포함). 한 번 채워지면 pending으로 돌아가지 않고, 이후 paid 응답으로만 갱신된다 (mergePaid) */
   paid: OrderResponse | null;
   /** 처리한 가장 큰 시도 번호 */
   seq: number;
@@ -31,7 +31,9 @@ export function newWatch(orderId: string): OrderWatch {
 export function applyResponse(w: OrderWatch, r: OrderResponse, nowSec: number): { watch: OrderWatch; events: WatchEvent[] } {
   if (r.order.order_id !== w.orderId) return { watch: w, events: [] };
   const next: OrderWatch = { ...w, latest: r };
-  if (!next.paid && r.order.status === "paid" && r.receipt) next.paid = r;
+  // paid는 pending으로 되돌리지 않는다. 이후의 paid 응답은 영수증을 갱신한다 — 서버는 서명 조회가 늦으면 paid를 먼저 주고
+  // tx_signature·explorer_url·vault_balance_after를 다음 조회에서 채운다 (orders §3.1, Codex 4f 재검수 🔴).
+  if (r.order.status === "paid" && r.receipt) next.paid = next.paid ? mergePaid(next.paid, r) : r;
   const events: WatchEvent[] = [];
   const a = r.last_attempt;
   if (a && a.seq > w.seq) {
@@ -42,7 +44,13 @@ export function applyResponse(w: OrderWatch, r: OrderResponse, nowSec: number): 
   return { watch: next, events };
 }
 
-/** 화면에 쓸 응답: paid를 봤으면 그것, 아니면 마지막 응답. */
+/** 같은 주문의 paid 응답 둘을 합친다: 새 응답을 쓰되, 영수증에서 이미 값이 있던 필드를 null로 덮어쓰지 않는다. */
+export function mergePaid(prev: OrderResponse, r: OrderResponse): OrderResponse {
+  const filled = Object.fromEntries(Object.entries(r.receipt ?? {}).filter(([, v]) => v !== null && v !== undefined));
+  return { ...r, receipt: { ...prev.receipt!, ...filled } as NonNullable<OrderResponse["receipt"]> };
+}
+
+/** 화면에 쓸 응답: paid를 봤으면 그것(이후 paid로 갱신됨), 아니면 마지막 응답. */
 export function viewOf(w: OrderWatch | null): OrderResponse | null {
   return w ? (w.paid ?? w.latest) : null;
 }

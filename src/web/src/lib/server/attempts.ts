@@ -29,11 +29,11 @@ const FIELD_ALLOW = new Set(["account", "order_id"]);
 export function safeDetails(d: Record<string, unknown> | undefined): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(d ?? {})) {
-    if (typeof v === "number" && Number.isFinite(v)) out[k] = v;
-    else if (typeof v === "boolean") out[k] = v;
-    else if (k === "field") {
+    // field는 자료형보다 먼저 허용 목록으로 본다 ({field: 42}·{field: false}도 버린다, Codex 4f 재검수 🟡).
+    if (k === "field") {
       if (typeof v === "string" && FIELD_ALLOW.has(v)) out[k] = v;
-    }
+    } else if (typeof v === "number" && Number.isFinite(v)) out[k] = v;
+    else if (typeof v === "boolean") out[k] = v;
     else if (typeof v === "string" && BASE58_KEY.test(v)) {
       const s = shortAccount(v);
       if (s) out[k] = s;

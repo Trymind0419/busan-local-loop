@@ -132,6 +132,8 @@ test("safeDetails / shortAccount", () => {
   assert.deepEqual(safeDetails({ field: "amount" }), {});
   assert.deepEqual(safeDetails({ field: "아무 말이나 넣은 문자열" }), {});
   assert.deepEqual(safeDetails({ field: k }), {});
+  assert.deepEqual(safeDetails({ field: 42 }), {}, "숫자 field도 버린다");
+  assert.deepEqual(safeDetails({ field: false }), {}, "참거짓 field도 버린다");
   assert.deepEqual(safeDetails(undefined), {});
 });
 
