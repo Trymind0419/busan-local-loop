@@ -70,6 +70,9 @@
 1. **3c 브랜드·화면 시안**을 진행하고 검수한다. [3c 지시서](../plan/orchestration/3c_claude_brand.md)
 2. **촬영 준비**. 촬영 작업대에서 새 출연진으로 devnet을 초기화한 뒤 정상 결제와 거절 장면을 리허설한다. [촬영·리셋 인수인계](handoffs/2026-12-08_claude_web.md)
    - devnet 끝 상태: 시연 1~6을 이미 돌려 관광객 1 토큰 0, 가게 A·관광객 방문 기록이 남았다 → 촬영 전 `cd src && bun run demo:reset -- --new-cast --cluster devnet` 필수 (오너 Account 1에는 시험용 SOL 0.2·토큰 15,000을 보냈고 2,000 결제 1건)
+   - **리허설 (2026-12-08 11:15~11:22, 지휘자, 메인 폴더 `localhost:9100`, `DEMO_SKIP_PRECHECK=true`)**: `demo:reset --new-cast --cluster devnet` 첫 devnet 실행 성공 (cast_epoch 1, 커밋 `3929163`, 옛 키는 `.keys/archive/20261208-021512/`). 이어서 시연 1~6을 데모 서명으로 모두 통과: 1 예치 100,000 · 2 30,000 → 1,200/600/1,200 신규 ([거래](https://explorer.solana.com/tx/2MHaCfvetbF7mrPB7k8HmJzUo3CPQnUEhxMycGDccF5fBaKrYYpR6vTR8FNzHK5ypbztDEFW6LxSD9PWGVN79Py3?cluster=devnet)) · 3 변조 "공동 서명 검증 실패", 3초 주문 "프로그램이 거절함 6001" · 4 5,000 → 200/100/200 재방문 2회차 · 5 플랫폼 키 `6006` 거절(누적 1,400 그대로) 뒤 가게 전액 96,500 인출 · 6 금고 0이면 A 추천 제외 → 3,000 예치로 복귀 · 제작자 화면 1,400원 2건. 서버 오류 로그 0
+   - **리허설에서 찾은 것**: 시연 3 "같은 QR 재결제"를 관광객 1로 하면 잔액(10,000 < 30,000) 때문에 "결제 토큰이 부족합니다"가 먼저 나온다 → 촬영은 별도 소액 주문(예: 관광객 2·1,000원)을 결제한 뒤 그 주문으로 재결제 거절을 찍는다. 가게 B 금고는 49,800 (오너 Phantom 2,000 결제 영향, seed 50,000과 200 차이)
+   - 리허설로 devnet 상태가 다시 쌓였다 → **촬영 직전에 `demo:reset --new-cast --cluster devnet`을 한 번 더** 돌린다. 키가 바뀌므로 각 작업대의 `.keys/` 사본은 낡는다 (촬영은 메인 폴더에서)
    - 촬영 주의 (4b 재검수): 결제 영수증이 뜬 뒤에 녹화 구간을 잡는다. 제작자 화면은 가게 QR 패널에서 영수증을 확인한 다음 연다. 시연 3의 같은 QR 재결제는 서버 거절(`409 ORDER_ALREADY_PAID`)로 보이고, 프로그램 거절 장면은 `DEMO_SKIP_PRECHECK=true`와 별도 소액 주문으로 찍는다
    - Phantom: 서버 4xx의 `message`를 보여 주지 않고 고정 문구만 띄운다. 승인 화면에 결제 토큰이 "Unknown"으로 보인다(민트 메타데이터 없음 — 3c 토큰 이름·아이콘 제안 뒤 체인 작업 여부 결정). 터널 도메인에는 "This domain is new" 배너가 뜬다
 - **후속 (🟡 4b, 디자인 구현 때 함께)**: ① `/api/rpc` 오류 JSON의 URL 가림(`scrub`)이 이스케이프를 깨뜨림 ② `smoke-demo-sign.mjs` 상대 경로 실행 실패 ③ 가게 QR 패널 폴링 순서 보호 ④ 실패한 이번 제출과 기존 영수증 구분 표시 ⑤ 제작자 건별 목록 즉시 일치
